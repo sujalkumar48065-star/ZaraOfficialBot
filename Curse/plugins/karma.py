@@ -18,7 +18,7 @@ karma_negative_group = 4
     & filters.incoming
     & filters.reply
     & filters.regex(
-        r"(?i)^((\+|\+\+|\+1|\+69|thx|thanx|thanks||||||||cool|good||baby|thankyou|love|pro)$"
+        r"(?i)^(\+|\+\+|\+1|\+69|thx|thanx|thanks||||||||cool|good||baby|thankyou|love|pro)$"
     )
     & ~filters.via_bot
     & ~filters.bot,
