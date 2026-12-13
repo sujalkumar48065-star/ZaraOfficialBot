@@ -18,8 +18,6 @@ from uuid import uuid4
 import requests
 import urllib3
 from bs4 import BeautifulSoup
-from motor.core import AgnosticClient, AgnosticCollection, AgnosticDatabase
-from motor.motor_asyncio import AsyncIOMotorClient
 from pyrogram import Client, filters
 from pyrogram.enums import ChatMemberStatus, ChatType
 from pyrogram.errors import (
@@ -55,7 +53,10 @@ FILLERS = {}
 
 BOT_OWNER = list({int(OWNER_ID), *map(int, DEV_USERS), *map(int, SUDO_USERS)})
 
-_MGCLIENT: AgnosticClient = AsyncIOMotorClient(MONGO_DB_URI)
+from Curse.database.tgdb import (AgnosticClient, AgnosticCollection,
+                                  AgnosticDatabase, AsyncClient)
+
+_MGCLIENT: AgnosticClient = AsyncClient(MONGO_DB_URI)
 
 _DATABASE: AgnosticDatabase = _MGCLIENT["CurseAnime"]
 

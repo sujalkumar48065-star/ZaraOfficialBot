@@ -1,20 +1,20 @@
-# sayarobot
+# Zara
 
 [![Python](https://img.shields.io/badge/python-3.10-blue)](https://www.python.org/)
 [![Pyrogram](https://img.shields.io/badge/telegram-pyrogram-green)](https://pyrogram.org/)
 [![Railway](https://img.shields.io/badge/deploy-railway-purple)](https://railway.app/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)](https://www.gnu.org/licenses/gpl-3.0.en.html)
 
-`sayarobot` is a Telegram group-management bot built with Python and Pyrogram. It includes moderation tools, notes, filters, warnings, admin utilities, anime helpers, AI chat support, and a clean video-based start menu.
+`Zara` is a Telegram group-management bot built with Python and Pyrogram. It includes moderation tools, notes, filters, warnings, admin utilities, anime helpers, AI chat support, and a clean video-based start menu.
 
 ## Highlights
 
 - Group moderation: bans, mutes, warnings, locks, reports, approvals, blacklist, rules, and admin tools.
 - Community tools: notes, filters, birthday messages, welcome helpers, AFK, tagging, and utility commands.
 - AI features: Gemini-powered chatbot support through `google-genai`.
-- Media experience: video start screen with direct buttons for Add to group, Help, Support, Channel, and Source.
-- Deployment-ready: Dockerfile and Railway config are included.
-- MongoDB storage: group settings, notes, warnings, disabled commands, chatbot data, and bot state.
+- Media experience: video start screen with direct buttons for Add to group, Help, Support, and Channel.
+- Deployment-ready: Dockerfile, Railway config, and a Render-friendly health endpoint are included.
+- Telegram-channel storage: group settings, notes, warnings, disabled commands, and bot state are saved as a gzipped snapshot in a private channel. No MongoDB server is required.
 
 ## Start Menu
 
@@ -24,7 +24,6 @@ The default `/start` menu uses direct Telegram buttons:
 Add me to your group
 Help
 Support | Channel
-Source
 ```
 
 Telegram controls inline-button colors and URL arrows in the app UI. The bot controls the button text, layout, callback actions, and direct links.
@@ -54,8 +53,8 @@ API_ID=
 API_HASH=
 OWNER_ID=
 MESSAGE_DUMP=
-DB_URI=
-DB_NAME=sayarobot
+TG_DB_CHANNEL_ID=
+DB_NAME=zara
 ```
 
 Important notes:
@@ -64,7 +63,9 @@ Important notes:
 - `API_ID` and `API_HASH` come from `https://my.telegram.org`.
 - `MESSAGE_DUMP` must be a supergroup or channel id starting with `-100`.
 - The bot must be added to `MESSAGE_DUMP` and allowed to send messages.
-- `DB_URI` must be a full MongoDB URI, not a shortened value such as `mongodb...`.
+- `TG_DB_CHANNEL_ID` is where the database snapshot is stored. It defaults to `MESSAGE_DUMP`.
+- The bot must be an administrator in that channel with permission to post and pin messages.
+- No MongoDB server, Atlas account, or `DB_URI` is needed.
 
 ## Optional Variables
 
@@ -88,8 +89,8 @@ GENIUS_API=
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash
 CHATBOT_DB_URI=
-CHATBOT_DB_NAME=sayarobot
-BDB_URI=
+CHATBOT_DB_NAME=zara
+BDB_URI=tgdb
 RMBG_API=
 ```
 
@@ -107,8 +108,8 @@ python -m Curse
 Docker:
 
 ```bash
-docker build -t sayarobot .
-docker run --env-file .env sayarobot
+docker build -t zara .
+docker run --env-file .env zara
 ```
 
 ## Troubleshooting
@@ -121,9 +122,9 @@ Use the full token from `@BotFather`. Do not use a Genius token, OAuth token, cl
 
 Use a Telegram supergroup or channel id that starts with `-100`.
 
-`MongoDB host invalid`
+`Cloud database restore failed`
 
-Paste the complete MongoDB URI into Railway. Do not paste a shortened or hidden value containing `...`.
+Make sure the bot is an administrator in the channel set by `MESSAGE_DUMP` / `TG_DB_CHANNEL_ID` and can pin messages. The first start begins with an empty store; the first snapshot is pinned automatically.
 
 `Telegram login failed`
 
@@ -135,7 +136,6 @@ Set `GENIUS_API` to the Genius Client Access Token.
 
 ## Repository
 
-- Source: `https://github.com/shnwazdeveloper/sayarobot.git`
 - Support: `https://t.me/YourMoreBotsChannel`
 - Updates: `https://t.me/YourMoreBotsChannel`
 

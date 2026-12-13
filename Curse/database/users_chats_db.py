@@ -1,11 +1,10 @@
-import motor.motor_asyncio
-
 from Curse import DB_NAME, DB_URI
+from Curse.database.tgdb import AsyncClient
 
 
 class Database:
     def __init__(self, uri, db_name):
-        self._client = motor.motor_asyncio.AsyncIOMotorClient(uri)
+        self._client = AsyncClient(uri)
         self.db = self._client[db_name]
         self.col = self.db.users
         self.grp = self.db.groups

@@ -24,7 +24,6 @@ from Curse.vars import Config
 
 # Initialize
 notes_db = Notes()
-SOURCE_REPO_URL = "https://github.com/shnwazdeveloper/sayarobot.git"
 
 
 def _telegram_url(username, query=""):
@@ -60,9 +59,6 @@ async def gen_start_kb(q: Message or CallbackQuery):
             [
                 (smallcaps("Support"), _telegram_url(Config.SUPPORT_GROUP), "url"),
                 (smallcaps("Channel"), _telegram_url(Config.SUPPORT_CHANNEL), "url"),
-            ],
-            [
-                (smallcaps("Source"), SOURCE_REPO_URL, "url"),
             ],
         ],
     )

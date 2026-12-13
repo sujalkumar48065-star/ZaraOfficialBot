@@ -1,4 +1,4 @@
-from motor.motor_asyncio import AsyncIOMotorClient as MongoClient
+from Curse.database.tgdb import AsyncClient as MongoClient
 
 from Curse import BDB_URI, DB_NAME
 

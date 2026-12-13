@@ -3,7 +3,7 @@ from os import environ
 
 from google import genai
 from google.genai import types
-from pymongo import MongoClient
+from Curse.database.tgdb import SyncClient as MongoClient
 
 from pyrogram import filters
 from pyrogram.enums import ChatAction
@@ -16,7 +16,7 @@ from Curse.vars import Config
 GEMINI_API_KEY = environ.get("GEMINI_API_KEY")
 GEMINI_MODEL = environ.get("GEMINI_MODEL") or "gemini-2.5-flash"
 CHATBOT_DB_URI = environ.get("CHATBOT_DB_URI") or Config.BDB_URI or Config.DB_URI
-CHATBOT_DB_NAME = environ.get("CHATBOT_DB_NAME") or Config.DB_NAME or "sayarobot"
+CHATBOT_DB_NAME = environ.get("CHATBOT_DB_NAME") or Config.DB_NAME or "Zara"
 
 if GEMINI_API_KEY:
     gemini_client = genai.Client(api_key=GEMINI_API_KEY)
@@ -36,7 +36,7 @@ def _support_ref():
 
 
 def _chatbot_prompt():
-    bot_name = Config.BOT_NAME or "sayarobot"
+    bot_name = Config.BOT_NAME or "Zara"
     return f"""
 Character: {bot_name}
 

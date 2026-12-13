@@ -1,17 +1,17 @@
 {
-    "name": "sayarobot",
-    "description": "sayarobot is a Telegram group-management bot built with Pyrogram, MongoDB, Gemini AI, and Railway deployment support.",
+    "name": "zara",
+    "description": "Zara is a Telegram group-management bot built with Pyrogram, MongoDB, Gemini AI, and Railway deployment support.",
     "logo" : "https://telegra.ph//file/a4843f7867cf2ca13def0.jpg",
     "keywords": [
       "telegram bot",
       "group bot",
       "group",
       "manager",
-      "sayarobot",
+      "zara",
       "Anime",
       "AI"
     ],
-    "repository": "https://github.com/shnwazdeveloper/sayarobot",
+    "repository": "https://github.com/sujalkumar48065-star/ZaraOfficialBot",
     "success_url": "https://railway.app",
     "env": {
       "BOT_TOKEN": {
@@ -29,15 +29,15 @@
         "required": true,
         "value": ""
       },
-      "DB_URI": {
-        "description": "Your MongoDB connection string.",
-        "required": true,
+      "TG_DB_CHANNEL_ID": {
+        "description": "Private channel where the bot stores its gzipped database snapshot. Defaults to MESSAGE_DUMP.",
+        "required": false,
         "value": ""
       },
       "DB_NAME": {
-        "description": "Your MongoDB database name.",
+        "description": "Logical database name used inside the snapshot.",
         "required": false,
-        "value": ""
+        "value": "zara"
       },
       "OWNER_ID": {
         "description": "Your user ID as an integer.",
@@ -118,7 +118,7 @@
       "CHATBOT_DB_NAME": {
         "description": "MongoDB database name for chatbot data.",
         "required": false,
-        "value": "sayarobot"
+        "value": "zara"
       },
       "WORKERS": {
         "description": "Number of workers to run the bot.",

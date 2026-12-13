@@ -1,9 +1,10 @@
 import datetime
 
-from Curse.database.dbname import dbname
+from Curse.database.tgdb import SyncClient
 
-connection = dbname.connection
-chatu = dbname.chatu
+_db = SyncClient("tgdb")
+connection = _db["tgdb"]["connection"]
+chatu = _db["tgdb"]["chatu"]
 
 first_found_date = datetime.datetime.now()
 

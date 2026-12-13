@@ -1,3 +1,4 @@
+import asyncio
 from platform import python_version
 from threading import RLock
 from time import gmtime, strftime, time
@@ -11,11 +12,12 @@ from Curse import (API_HASH, API_ID, BDB_URI, BOT_TOKEN, LOG_DATETIME,
                     LOGFILE, LOGGER, MESSAGE_DUMP, NO_LOAD, OWNER_ID, UPTIME,
                     WORKERS, load_cmds, scheduler,pbot)
 import Curse as curse_module
-from Curse.database import MongoDB
+from Curse.database import MongoDB, tgdb
 from Curse.plugins import all_plugins
 from Curse.plugins.scheduled_jobs import *
 from Curse.supports import *
 from Curse.vars import Config
+from Curse.utils.keepalive import self_ping_loop
 
 INITIAL_LOCK = RLock()
 TOKEN_ERROR_NAMES = {
@@ -90,6 +92,8 @@ class app(Client):
 
     async def start(self):
         """Start the bot."""
+        await tgdb.store.startup()
+        self._self_ping_task = asyncio.create_task(self_ping_loop())
         await _run_pyrogram_start(pbot.start, "Auxiliary Pyrogram client")
         await _run_pyrogram_start(super().start, "Main Pyrogram client")
         await self.set_bot_commands(
@@ -158,6 +162,9 @@ class app(Client):
                 document=LOGFILE,
                 caption=f"Uptime: {runtime}",
             )
+        if getattr(self, "_self_ping_task", None) is not None:
+            self._self_ping_task.cancel()
+        await tgdb.store.shutdown()
         await super().stop()
         MongoDB.close()
         LOGGER.info(

@@ -25,7 +25,7 @@ async def rename_file(_, message: Message):
     try:
         new_name = message.text.split(None, 1)[1]
     except IndexError:
-        new_name = "sayarobot"
+        new_name = "Zara"
 
     # Get file extension
     try:
