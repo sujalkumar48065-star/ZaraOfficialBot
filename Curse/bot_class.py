@@ -4,7 +4,7 @@ from threading import RLock
 from time import gmtime, strftime, time
 
 from pyrogram import Client, __version__
-from pyrogram.errors import RPCError
+from pyrogram.errors import FloodWait, RPCError
 from pyrogram.raw.all import layer
 from pyrogram.types import BotCommand
 
@@ -61,11 +61,21 @@ def _log_pyrogram_start_error(client_name, exc):
 
 
 async def _run_pyrogram_start(start_call, client_name):
-    try:
-        await start_call()
-    except RPCError as exc:
-        _log_pyrogram_start_error(client_name, exc)
-        raise SystemExit(1) from exc
+    while True:
+        try:
+            await start_call()
+            return
+        except FloodWait as exc:
+            wait_for = int(getattr(exc, "value", 60)) + 15
+            LOGGER.warning(
+                "%s is rate limited by Telegram; waiting %ss before retrying",
+                client_name,
+                wait_for,
+            )
+            await asyncio.sleep(wait_for)
+        except RPCError as exc:
+            _log_pyrogram_start_error(client_name, exc)
+            raise SystemExit(1) from exc
 
 # Check if MESSAGE_DUMP is correct
 if MESSAGE_DUMP == -100 or not str(MESSAGE_DUMP).startswith("-100"):
