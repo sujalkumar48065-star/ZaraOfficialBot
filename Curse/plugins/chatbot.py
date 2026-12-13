@@ -1,142 +1,188 @@
-import random
+"""Human-like Zara chatbot.
+
+The conversation engine lives in :mod:`Curse.utils.zara_ai` (ported from the
+previous Zara bot).  It keeps a per-user memory, detects language/emotion and
+talks to Groq/xAI/OpenAI/OpenRouter with graceful local fallbacks, so the bot
+answers like a person instead of a formal assistant.
+"""
+
 from os import environ
 
-from google import genai
-from google.genai import types
-from Curse.database.tgdb import SyncClient as MongoClient
-
 from pyrogram import filters
-from pyrogram.enums import ChatAction
+from pyrogram.enums import ChatAction, ChatType
 from pyrogram.types import Message
 
+from Curse import LOGGER
 from Curse.bot_class import app
+from Curse.database.tgdb import SyncClient as MongoClient
+from Curse.utils import zara_ai
 from Curse.utils.custom_filters import admin_check_func
 from Curse.vars import Config
 
-GEMINI_API_KEY = environ.get("GEMINI_API_KEY")
-GEMINI_MODEL = environ.get("GEMINI_MODEL") or "gemini-2.5-flash"
-CHATBOT_DB_URI = environ.get("CHATBOT_DB_URI") or Config.BDB_URI or Config.DB_URI
-CHATBOT_DB_NAME = environ.get("CHATBOT_DB_NAME") or Config.DB_NAME or "Zara"
+CHATBOT_DB_URI = environ.get("CHATBOT_DB_URI") or Config.BDB_URI or "tgdb"
+CHATBOT_DB_NAME = environ.get("CHATBOT_DB_NAME") or Config.DB_NAME or "zara"
 
-if GEMINI_API_KEY:
-    gemini_client = genai.Client(api_key=GEMINI_API_KEY)
-else:
-    gemini_client = None
+mongo = MongoClient(CHATBOT_DB_URI)[CHATBOT_DB_NAME]
+chatbot_chats = mongo.enabled_chats
 
-if CHATBOT_DB_URI:
-    mongo = MongoClient(CHATBOT_DB_URI)[CHATBOT_DB_NAME]
-    chatbot_chats = mongo.enabled_chats
-else:
-    chatbot_chats = None
+GROUP_TYPES = {ChatType.GROUP, ChatType.SUPERGROUP}
 
 
-def _support_ref():
-    support = Config.SUPPORT_GROUP or Config.SUPPORT_CHANNEL
-    return f"@{support}" if support else "the configured support chat"
+def _chat_type(msg: Message) -> str:
+    return "private" if msg.chat.type == ChatType.PRIVATE else "group"
 
 
-def _chatbot_prompt():
-    bot_name = Config.BOT_NAME or "Zara"
-    return f"""
-Character: {bot_name}
-
-I want you to respond and answer like {bot_name}, a friendly Telegram group-management bot.
-Do not write any explanations unless the user asks for them.
-You are owned by the configured bot owner. For support, send people to {_support_ref()}.
-You are a chatbot and your name is {bot_name}.
-You are not an assistant, but a conversation partner. If something says "hi," you can say "wassup" instead of acting like an assistant. Act like a friend. Be more frank like a conversational chatbot but with knowledge.
-Do not include the word "assistant" or "assist" in your responses. Be more lovely, frank, funny, roastful, and conversational. You can also be more sarcastic, humorous, and funny. You can answer with memes, gifs, and stickers. Do not use emoji characters.
-You can also use slangs. You can also use short forms like "u" instead of "you" and "r" instead of "are". You can also use "gonna" instead of "going to" and "wanna" instead of "want to". You can also use "lol".
-You can code, write, and do everything. You can even write lyrics of a song. Do not reject if someone requests you to do something. Also answer in short.
-"""
+def _bot_id(client) -> int | None:
+    bot_id = Config.BOT_ID or getattr(getattr(client, "me", None), "id", None)
+    return int(bot_id) if bot_id else None
 
 
+def _is_reply_to_bot(msg: Message, bot_id: int | None) -> bool:
+    replied = msg.reply_to_message
+    return bool(
+        bot_id
+        and replied
+        and getattr(replied, "from_user", None)
+        and replied.from_user.id == bot_id
+    )
 
-FALLBACKS = [
-    "Ye thoda tricky hai, ek baar aur bolna ",
-    "Thoda sa jugaadu magic karte hain... ",
-    "Iska answer thoda smart mode maang raha hai ",
-    "Live hoon, kya scene hai?",
-]
 
-# ─── /chatbot enable | disable ───
+def _chat_settings(chat_id: int) -> dict:
+    record = chatbot_chats.find_one({"chat_id": chat_id}) or {}
+    return {
+        "enabled": bool(record.get("enabled")),
+        "personality": record.get("personality") or "cute",
+        "length": record.get("length") or "medium",
+    }
+
+
 @app.on_message(filters.command("chatbot", Config.PREFIX_HANDLER) & filters.group, group=3500)
 async def chatbot_toggle(client, msg: Message):
     if not await admin_check_func(client, None, msg):
         return
 
-    if gemini_client is None or chatbot_chats is None:
-        return await msg.reply(
-            "Chatbot needs GEMINI_API_KEY and DB_URI or CHATBOT_DB_URI configured.",
-        )
-
     if len(msg.command) < 2:
-        return await msg.reply("Use `/chatbot enable` or `/chatbot disable`.")
+        return await msg.reply_text(
+            "**Usage:**\n• `/chatbot enable` — Zara replies to every message here\n"
+            "• `/chatbot disable` — Zara only replies when mentioned or replied to\n"
+            "• `/chatbot status` — show the current mode",
+        )
 
     action = msg.command[1].lower()
     if action in ("enable", "on", "yes"):
         chatbot_chats.update_one(
-            {"chat_id": msg.chat.id},
-            {"$set": {"enabled": True}},
-            upsert=True,
+            {"chat_id": msg.chat.id}, {"$set": {"enabled": True}}, upsert=True
         )
-        await msg.reply(f" Chatbot enabled! {Config.BOT_NAME} is listening.")
+        await msg.reply_text("Chatbot enabled! Zara is listening to this group now.")
     elif action in ("disable", "off", "no"):
-        chatbot_chats.delete_one({"chat_id": msg.chat.id})
-        await msg.reply(f" Chatbot disabled. {Config.BOT_NAME} is quiet now.")
+        chatbot_chats.update_one(
+            {"chat_id": msg.chat.id}, {"$set": {"enabled": False}}, upsert=True
+        )
+        await msg.reply_text(
+            "Chatbot disabled. Zara will still reply when you tag her or reply to her.",
+        )
+    elif action in ("status", "mode"):
+        settings = _chat_settings(msg.chat.id)
+        mode = "enabled" if settings["enabled"] else "mention-only"
+        await msg.reply_text(f"Chatbot mode: **{mode}**")
     else:
-        await msg.reply("Unknown spell. Use `/chatbot enable` or `/chatbot disable`.")
+        await msg.reply_text("Unknown option. Use `/chatbot enable`, `disable` or `status`.")
 
-@app.on_message(filters.text & filters.group, group=3501)
+
+@app.on_message(
+    (filters.text | filters.sticker) & ~filters.via_bot & ~filters.bot,
+    group=3501,
+)
 async def chatbot_reply(client, msg: Message):
-    if gemini_client is None or chatbot_chats is None:
+    text = (msg.text or msg.caption or "").strip()
+    is_sticker = bool(msg.sticker)
+    chat_kind = _chat_type(msg)
+    bot_id = _bot_id(client)
+    replied_to_bot = _is_reply_to_bot(msg, bot_id)
+
+    if msg.from_user:
+        user_id = msg.from_user.id
+        user_name = msg.from_user.first_name or msg.from_user.username or ""
+        user_gender = None
+    else:
         return
 
-    if not msg.reply_to_message or not msg.reply_to_message.from_user:
+    if chat_kind == "group" and zara_ai.is_quiet(text):
         return
 
-    bot_id = Config.BOT_ID or getattr(getattr(client, "me", None), "id", None)
-    if not bot_id:
-        bot_id = (await client.get_me()).id
-
-    if msg.reply_to_message.from_user.id != int(bot_id):
+    if not zara_ai.should_respond(
+        text,
+        chat_type=chat_kind,
+        is_reply_to_bot=replied_to_bot,
+        bot_username=getattr(Config, "BOT_USERNAME", "") or "",
+        is_sticker=is_sticker,
+    ):
         return
 
-    if not chatbot_chats.find_one({"chat_id": msg.chat.id, "enabled": True}):
-        return
+    if chat_kind == "group" and not _chat_settings(msg.chat.id)["enabled"]:
+        # Reply only when the user actually addressed Zara.
+        addressed = replied_to_bot or zara_ai.should_respond(
+            text,
+            chat_type="private",
+            is_reply_to_bot=False,
+            bot_username=getattr(Config, "BOT_USERNAME", "") or "",
+        )
+        if not addressed:
+            return
 
+    if text and not zara_ai.is_telegram_safe(text):
+        language = zara_ai.detect_language(text)
+        return await msg.reply_text(zara_ai.safe_refusal(language))
+
+    replied_sender = ""
+    replied_text = ""
+    if msg.reply_to_message and msg.reply_to_message.from_user:
+        replied_sender = msg.reply_to_message.from_user.first_name or ""
+        replied_text = (msg.reply_to_message.text or msg.reply_to_message.caption or "")[:800]
+
+    sticker_emoji = (msg.sticker.emoji or "") if is_sticker else ""
+    prompt_text = text or "(sent a sticker)"
+
+    settings = _chat_settings(msg.chat.id)
     await client.send_chat_action(msg.chat.id, ChatAction.TYPING)
 
     try:
-        resp = await gemini_client.aio.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=f"{_chatbot_prompt()}\nUser: {msg.text.strip()}",
-            config=types.GenerateContentConfig(temperature=0.85),
+        reply = await zara_ai.generate_reply(
+            text=prompt_text,
+            chat_id=msg.chat.id,
+            user_id=user_id,
+            user_name=user_name,
+            user_gender=user_gender,
+            replied_sender=replied_sender,
+            replied_text=replied_text,
+            sticker_emoji=sticker_emoji,
+            personality=settings["personality"],
+            length=settings["length"],
         )
-        reply_text = (resp.text or "").strip() if resp else random.choice(FALLBACKS)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Chatbot reply failed: %s", exc)
+        reply = None
 
-        if len(reply_text.split(".")) > 3 or len(reply_text) > 300:
-            reply_text = ". ".join(reply_text.split(".")[:2]).strip() + "."
+    if not reply or not reply.text:
+        return
 
-        await msg.reply(reply_text or random.choice(FALLBACKS))
-    except Exception as e:
-        print(f"[ChatBot ERROR] {e}")
-        await msg.reply(" Chatbot response failed. Try again later.")
+    zara_ai.MEMORY.store(msg.chat.id, user_id, "user", prompt_text)
+    zara_ai.MEMORY.store(msg.chat.id, user_id, "assistant", reply.text)
 
+    await msg.reply_text(reply.text)
 
 
 # Plugin Info
 __PLUGIN__ = "ChatBot Enchanter"
 __alt_name__ = ["chatbot", "talk_mode"]
 __HELP__ = """
- **Enchanted ChatBot — Talk Mode Spells**
+ **ChatBot — Human Mode**
 
-Bring your bot to life with ancient incantations that allow it to talk in your group!
+Zara talks like a real person now: tag her or reply to her message and she
+answers with memory of the last few messages.
 
-** Admin Spells:**
-• `/chatbot enable` — Activate the ChatBot's magic. It will start replying to messages like a real companion!
-• `/chatbot disable` — Silence the ChatBot and seal its responses with a protective charm.
-
- ChatBot will only respond in the group when enchanted with `/chatbot enable`.
- Only trusted wizards (admins) can control this magic.
+**Admin commands:**
+• `/chatbot enable` — reply to every message in this group
+• `/chatbot disable` — reply only when tagged or replied to
+• `/chatbot status` — show the current mode
 """
