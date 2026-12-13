@@ -17,9 +17,10 @@ from Curse.utils.extras import StartVideo
 from Curse.utils.kbhelpers import ikb
 from Curse.utils.start_utils import (gen_start_kb, get_help_msg,
                                       get_private_note, get_private_rules)
-from Curse.utils.text_style import smallcaps, smallcaps_html
+from Curse.utils.text_style import smallcaps, smallcaps_html, stylish
 from Curse.vars import Config
 from Curse.utils.paginate import paginate_modules
+from Curse.utils import styled_ui
 
 C_HANDLER = Config.PREFIX_HANDLER
 
@@ -177,7 +178,7 @@ Don't forget to check out the About Me section below for all the cool stuff I ca
 """
 
         await q.edit_message_caption(
-            caption=smallcaps(cpt),
+            caption=stylish(cpt),
             reply_markup=(await gen_start_kb(q.message)),
         )
     except MessageNotModified:
@@ -188,7 +189,7 @@ Don't forget to check out the About Me section below for all the cool stuff I ca
 
 @app.on_callback_query(filters.regex("^commands$"))
 async def commands_menu(_, q: CallbackQuery):
-    cpt = smallcaps(
+    cpt = stylish(
         """
 Hello.
 I'm here to help you manage your groups
@@ -196,10 +197,15 @@ Commands available:
 """
     )
 
-    await q.edit_message_caption(
-        caption=cpt,
-        reply_markup=InlineKeyboardMarkup(paginate_modules(0, HELP_COMMANDS, "help")),
+    rows = paginate_modules(0, HELP_COMMANDS, "help")
+    sent = await styled_ui.edit_caption(
+        q.message.chat.id, q.message.id, cpt, rows
     )
+    if sent is None:
+        await q.edit_message_caption(
+            caption=cpt,
+            reply_markup=InlineKeyboardMarkup(rows),
+        )
     await q.answer()
     return
 
@@ -379,7 +385,7 @@ You Can Know More About Me By Clicking The Below Buttons.
 
 @app.on_callback_query(filters.regex(r"help_(.*?)"))
 async def help_button(_,query):
-    HELP_STRINGS = smallcaps(
+    HELP_STRINGS = stylish(
         """I'm here to help you manage your groups
 Commands available."""
     )
@@ -389,12 +395,11 @@ Commands available."""
     back_match = re.match(r"help_back", query.data)
     try:
         if back_match:
-           await query.message.edit_caption(
-                HELP_STRINGS,
-                reply_markup=InlineKeyboardMarkup(
-                    paginate_modules(0, HELP_COMMANDS, "help")
-                ),
-            )
+            rows = paginate_modules(0, HELP_COMMANDS, "help")
+            if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
+                await query.message.edit_caption(
+                    HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
+                )
         elif mod_match:
             module = mod_match.group(1)
             text = (
@@ -411,20 +416,19 @@ Commands available."""
 
         elif prev_match:
             curr_page = int(prev_match.group(1))
-            await query.message.edit_caption(
-                HELP_STRINGS,
-                reply_markup=InlineKeyboardMarkup(paginate_modules(curr_page - 1, HELP_COMMANDS, "help")
-             ),
-          )
+            rows = paginate_modules(curr_page - 1, HELP_COMMANDS, "help")
+            if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
+                await query.message.edit_caption(
+                    HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
+                )
 
         elif next_match:
             next_page = int(next_match.group(1))
-            await query.message.edit_caption(
-                HELP_STRINGS,
-                reply_markup=InlineKeyboardMarkup(
-                    paginate_modules(next_page + 1, HELP_COMMANDS, "help")
-                ),
-            )
+            rows = paginate_modules(next_page + 1, HELP_COMMANDS, "help")
+            if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
+                await query.message.edit_caption(
+                    HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
+                )
 
         await query.answer()
         return

@@ -64,3 +64,23 @@ def smallcaps_html(text):
         part if part.startswith("<") and part.endswith(">") else smallcaps(part)
         for part in HTML_TAG_RE.split(text)
     )
+
+
+PROTECTED_RE = re.compile(
+    r"(```.*?```|`[^`]*`|https?://\S+|www\.\S+|@[A-Za-z0-9_]+"
+    r"|/[A-Za-z0-9_]+|\[[^\]]*\]\([^)]*\)|<[^>]+>|\{[^}]*\})",
+    re.S,
+)
+
+
+def stylish(text):
+    """Small-caps styling that keeps commands, mentions, links and HTML intact."""
+    parts = []
+    for chunk in PROTECTED_RE.split(text or ""):
+        if not chunk:
+            continue
+        if PROTECTED_RE.fullmatch(chunk):
+            parts.append(strip_emoji(chunk))
+        else:
+            parts.append(strip_emoji(chunk).translate(SMALLCAPS))
+    return "".join(parts)

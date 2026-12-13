@@ -25,7 +25,7 @@ def paginate_modules(
     page_n: int,
     module_dict: List[str],
     prefix: str,
-    button_vertically: int = 2,
+    button_vertically: int = 4,
     button_horizontally: int = 3,
 ) -> List[List[EqInlineKeyboardButton]]:
     modules = sorted(

@@ -19,7 +19,7 @@ from Curse.utils.string import (
     escape_mentions_using_curly_brackets,
     parse_button,
 )
-from Curse.utils.text_style import smallcaps
+from Curse.utils.text_style import smallcaps, stylish
 from Curse.vars import Config
 
 # Initialize
@@ -244,7 +244,7 @@ async def get_help_msg(m: Message or CallbackQuery, help_option: str):
             f"{m.from_user.id} fetched help for {help_option} in {m.chat.id}",
         )
     else:
-        help_msg = smallcaps(
+        help_msg = stylish(
             """
 Here, you will find a list of all the available commands.
 
