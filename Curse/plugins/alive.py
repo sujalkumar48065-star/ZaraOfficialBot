@@ -14,11 +14,11 @@ from Curse.vars import Config
 UPTIME = time()
 
 MAGIC_PICS = [
-    "https://files.catbox.moe/xsra9s.jpg",
-    "https://files.catbox.moe/tuld2x.jpg",
-    "https://files.catbox.moe/mk6j3p.jpg",
-    "https://files.catbox.moe/fzpvz0.jpg",
-    "https://files.catbox.moe/rqe5i1.jpg",
+    "https://i.imgur.com/0qK7TAN.jpg",
+    "https://i.imgur.com/1Au8gdf.jpg",
+    "https://i.imgur.com/28hFQeU.jpg",
+    "https://i.imgur.com/3VMVF9y.jpg",
+    "https://i.imgur.com/6Fm1vdw.jpg",
 ]
 
 MAGIC_QUOTES = [

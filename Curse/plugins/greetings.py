@@ -26,7 +26,7 @@ gdb = GBan()
 
 DEV_USERS = get_support_staff("dev")
 OWNER_JOIN_USERS = set(map(int, CONFIG_DEV_USERS + DEV_USERS + [OWNER_ID]))
-OWNER_JOIN_VIDEO = "https://litter.catbox.moe/zczo59wz2x0lec9q.mp4"
+OWNER_JOIN_VIDEO = "https://envs.sh/5CC.mp4"
 
 ChatType = enums.ChatType
 

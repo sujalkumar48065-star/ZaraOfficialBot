@@ -595,7 +595,7 @@ NO       NO   NONONO            NONO
 """
 ]
 
-StartVideo = "https://litter.catbox.moe/x8c6h2xv1xv1tzus.mp4"
+StartVideo = "https://envs.sh/5C3.mp4"
 
 
 birthday_wish = [
