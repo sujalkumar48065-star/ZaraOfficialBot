@@ -2,7 +2,7 @@ import random
 
 from pyrogram import filters
 
-from Curse import pbot
+from Curse.bot_class import app as pbot
 
 CMDS = ["howall", "noob", "idiot", "beauty", "pro"]
 

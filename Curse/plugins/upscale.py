@@ -8,7 +8,7 @@ from PIL import Image
 from pyrogram import filters
 
 from Curse import LOGGER, PREFIX_HANDLER
-from Curse import pbot as app
+from Curse.bot_class import app
 
 C_HANDLER = PREFIX_HANDLER
 

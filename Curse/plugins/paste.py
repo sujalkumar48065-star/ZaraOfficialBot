@@ -4,7 +4,7 @@ import os
 from pyrogram import enums, filters
 
 from Curse import LOGGER, PREFIX_HANDLER
-from Curse import pbot as app
+from Curse.bot_class import app
 from Curse.extras.pastebin import upload_text
 
 MAX_PASTE_BYTES = 1024 * 1024

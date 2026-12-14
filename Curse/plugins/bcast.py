@@ -3,7 +3,7 @@ from pyrogram import Client, filters
 from pyrogram.errors import FloodWait, RPCError
 from pyrogram.types import Message
 
-from Curse.bot_class import pbot
+from Curse.bot_class import app as pbot
 from Curse.database.chats_db import Chats
 from Curse.database.users_db import Users
 from Curse import OWNER_ID

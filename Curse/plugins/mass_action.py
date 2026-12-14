@@ -7,7 +7,8 @@ from pyrogram.types import ChatPermissions
 from pyrogram.enums import UserStatus
 from pyrogram.errors import FloodWait
 
-from Curse import PREFIX_HANDLER, pbot
+from Curse import PREFIX_HANDLER
+from Curse.bot_class import app as pbot
 from Curse.extras.status import (
     bot_admin,
     bot_can_ban,

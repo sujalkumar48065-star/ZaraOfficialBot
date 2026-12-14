@@ -10,7 +10,7 @@ from pyrogram.types import BotCommand
 
 from Curse import (API_HASH, API_ID, BDB_URI, BOT_TOKEN, LOG_DATETIME,
                     LOGFILE, LOGGER, MESSAGE_DUMP, NO_LOAD, OWNER_ID, UPTIME,
-                    WORKERS, load_cmds, scheduler,pbot)
+                    WORKERS, load_cmds, scheduler)
 import Curse as curse_module
 from Curse.database import MongoDB, tgdb
 from Curse.plugins import all_plugins
@@ -108,7 +108,6 @@ class app(Client):
         """Start the bot."""
         await tgdb.store.startup()
         self._self_ping_task = asyncio.create_task(self_ping_loop())
-        await _run_pyrogram_start(pbot.start, "Auxiliary Pyrogram client")
         await _run_pyrogram_start(super().start, "Main Pyrogram client")
         await self.set_bot_commands(
             [

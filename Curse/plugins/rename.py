@@ -1,7 +1,8 @@
 import os
 from pyrogram import filters
 from pyrogram.types import Message
-from Curse import PREFIX_HANDLER, pbot as bot
+from Curse import PREFIX_HANDLER
+from Curse.bot_class import app as bot
 
 # Get the file type
 async def FileType(message: Message):

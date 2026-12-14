@@ -6,7 +6,7 @@ from pyrogram.errors import FloodWait, RPCError
 from pyrogram.types import Message, ChatPermissions, InlineKeyboardButton, InlineKeyboardMarkup
 
 from Curse import PREFIX_HANDLER
-from Curse.bot_class import pbot as app
+from Curse.bot_class import app
 from Curse.extras.status import user_admin
 
 C_HANDLER = PREFIX_HANDLER
