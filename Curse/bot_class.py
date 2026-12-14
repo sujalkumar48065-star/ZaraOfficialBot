@@ -179,6 +179,13 @@ class app(Client):
         if getattr(self, "_self_ping_task", None) is not None:
             self._self_ping_task.cancel()
         await tgdb.store.shutdown()
+        try:
+            from Curse.extras.https import fetch, session
+            if not session.closed:
+                await session.close()
+            await fetch.aclose()
+        except Exception:
+            pass
         await super().stop()
         MongoDB.close()
         LOGGER.info(
