@@ -37,3 +37,27 @@ def test_stylish_is_idempotent():
 def test_blockquote_prefixes_non_empty_lines():
     assert ts.blockquote("one\n\ntwo") == "> one\n\n> two"
     assert ts.blockquote("") == ""
+
+
+def test_help_to_html_converts_markdown_and_escapes_placeholders():
+    out = ts.help_to_html(
+        "**Bold**\n`/start`\n<text>\nKeep <b>html</b> & entities &amp;"
+    )
+    assert "<b>Bold</b>" in out
+    assert "<code>/start</code>" in out
+    assert "&lt;text&gt;" in out
+    assert "<b>html</b>" in out
+    assert "&amp; entities &amp;" in out
+
+
+def test_help_to_html_escapes_unclosed_angle_bracket():
+    out = ts.help_to_html("/save `<name>` <`content>`")
+    assert out == "/save <code>&lt;name&gt;</code> &lt;<code>content&gt;</code>"
+    assert "<<" not in out
+
+
+def test_stylish_preserves_html_entities_and_code_content():
+    out = ts.stylish("<blockquote>&lt;text&gt;</blockquote> <code>on/off</code>")
+    assert "&lt;text&gt;" in out
+    assert "on/off" in out
+    assert "ᴏɴ" not in out

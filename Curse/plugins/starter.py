@@ -12,12 +12,12 @@ from pyrogram.types import (CallbackQuery, InlineKeyboardButton,
 from Curse import (HELP_COMMANDS, LOGGER, PYROGRAM_VERSION, PYTHON_VERSION,
                     UPTIME, VERSION)
 from Curse.bot_class import app
-from Curse.utils.custom_filters import command
 from Curse.utils.extras import StartVideo
 from Curse.utils.kbhelpers import ikb
 from Curse.utils.start_utils import (gen_start_kb, get_help_msg,
                                       get_private_note, get_private_rules)
-from Curse.utils.text_style import blockquote, smallcaps, smallcaps_html, stylish
+from Curse.utils.text_style import (help_to_html, smallcaps, smallcaps_html,
+                                    stylish)
 from Curse.vars import Config
 from Curse.utils.paginate import paginate_modules
 from Curse.utils import styled_ui
@@ -468,12 +468,13 @@ Commands available."""
         elif mod_match:
             page = int(mod_match.group(1))
             module = mod_match.group(2)
+            header = "{} {}".format(
+                smallcaps("Available commands for"),
+                smallcaps(module.replace("_", " ").title()),
+            )
+            body = help_to_html(HELP_COMMANDS[f"plugins.{module}"]["help_msg"])
             text = stylish(
-                "**{} {}**\n".format(
-                    smallcaps("Available commands for"),
-                    smallcaps(module.replace("_", " ").title()),
-                )
-                + blockquote(HELP_COMMANDS[f"plugins.{module}"]["help_msg"])
+                f"<b>{header}</b>\n<blockquote>{body}</blockquote>"
             )
             nav = _back_close_markup(f"help_back({page})")
             if await styled_ui.edit_caption(

@@ -7,7 +7,6 @@ session = ClientSession()
 
 # HTTPx Async Client
 fetch = httpx.AsyncClient(
-    http2=True,
     verify=False,
     headers={
         "Accept-Language": "id-ID",
