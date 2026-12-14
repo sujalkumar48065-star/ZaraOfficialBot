@@ -15,6 +15,7 @@ import Curse as curse_module
 from Curse.database import MongoDB, tgdb
 from Curse.plugins import all_plugins
 from Curse.plugins.scheduled_jobs import *
+from time import time as _now_seconds
 from Curse.supports import *
 from Curse.vars import Config
 from Curse.utils.keepalive import self_ping_loop
@@ -157,7 +158,7 @@ class app(Client):
 
     async def stop(self):
         """Stop the bot and send a message to MESSAGE_DUMP telling that the bot has stopped."""
-        runtime = strftime("%Hh %Mm %Ss", gmtime(time() - UPTIME))
+        runtime = strftime("%Hh %Mm %Ss", gmtime(_now_seconds() - UPTIME))
         LOGGER.info("Uploading logs before stopping...!\n")
         # Send Logs to MESSAGE_DUMP and LOG_CHANNEL
         await self.send_document(

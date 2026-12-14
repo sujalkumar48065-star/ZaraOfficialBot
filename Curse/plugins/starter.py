@@ -436,10 +436,11 @@ Commands available."""
                 )
                 + blockquote(HELP_COMMANDS[f"plugins.{module}"]["help_msg"])
             )
-            await query.message.edit_caption(
-                text,
-                reply_markup=_back_close_markup(f"help_back({page})"),
-            )
+            nav = _back_close_markup(f"help_back({page})")
+            if await styled_ui.edit_caption(
+                query.message.chat.id, query.message.id, text, nav.inline_keyboard
+            ) is None:
+                await query.message.edit_caption(text, reply_markup=nav)
 
         elif prev_match:
             curr_page = int(prev_match.group(1))
