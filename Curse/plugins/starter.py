@@ -177,7 +177,7 @@ async def start(c: app, m: Message):
                 if len(help_msg) >= 1026:
                     await m.reply_text(
                         help_msg,
-                        parse_mode=enums.ParseMode.MARKDOWN,
+                        parse_mode=enums.ParseMode.HTML,
                         reply_markup=help_kb,
                         quote=True,
                     )
@@ -185,7 +185,7 @@ async def start(c: app, m: Message):
                 await _reply_start_video(
                     m,
                     caption=help_msg,
-                    parse_mode=enums.ParseMode.MARKDOWN,
+                    parse_mode=enums.ParseMode.HTML,
                     reply_markup=help_kb,
                     quote=True,
                 )
@@ -293,7 +293,7 @@ async def help_menu(_, m: Message):
             if len(help_msg) >= 1026:
                 await m.reply_text(
                     help_msg,
-                    parse_mode=enums.ParseMode.MARKDOWN,
+                    parse_mode=enums.ParseMode.HTML,
                     reply_markup=help_kb,
                     quote=True,
                 )
@@ -301,7 +301,7 @@ async def help_menu(_, m: Message):
             await _reply_start_video(
                 m,
                 caption=help_msg,
-                parse_mode=enums.ParseMode.MARKDOWN,
+                parse_mode=enums.ParseMode.HTML,
                 reply_markup=help_kb,
                 quote=True,
             )
@@ -373,20 +373,23 @@ async def give_curr_info(c: app, q: CallbackQuery):
 async def get_module_info(c: app, q: CallbackQuery):
     module = q.data.split(".", 1)[1]
 
-    help_msg = HELP_COMMANDS[f"plugins.{module}"]["help_msg"]
+    help_msg = (
+        f"<blockquote>{help_to_html(HELP_COMMANDS[f'plugins.{module}']['help_msg'])}"
+        "</blockquote>"
+    )
 
     help_kb = HELP_COMMANDS[f"plugins.{module}"]["buttons"]
     try:
       await q.edit_message_caption(
           caption=help_msg,
-          parse_mode=enums.ParseMode.MARKDOWN,
+          parse_mode=enums.ParseMode.HTML,
           reply_markup=_module_help_markup(help_kb),
       )
     except MediaCaptionTooLong:
       await c.send_message(
           chat_id=q.message.chat.id,
           text=help_msg,
-          parse_mode=enums.ParseMode.MARKDOWN,
+          parse_mode=enums.ParseMode.HTML,
           reply_markup=_module_help_markup(help_kb),
       )
     await q.answer()
