@@ -126,26 +126,21 @@ async def member_has_joined(client, member: ChatMemberUpdated):
             pass
 
 
-@app.on_message(filters.command("dwelcome on") & admin_filter)
-async def enable_welcome(_, message: Message):
+@app.on_message(filters.command("dwelcome") & admin_filter)
+async def welcome_toggle(_, message: Message):
     chat_id = message.chat.id
-    welcome_enabled = await is_dwelcome_on(chat_id)
-    if welcome_enabled:
-        await message.reply_text("Default welcome is already enabled")
-        return
-    await dwelcome_on(chat_id)
-    await message.reply_text("New default welcome message enabled for this chat.")
-
-
-@app.on_message(filters.command("dwelcome off") & admin_filter)
-async def disable_welcome(_, message: Message):
-    chat_id = message.chat.id
-    welcome_enabled = await is_dwelcome_on(chat_id)
-    if not welcome_enabled:
-        await message.reply_text("Default welcome is already disabled")
-        return
-    await dwelcome_off(chat_id)
-    await message.reply_text("New default welcome disabled for this chat.")
+    args = message.command[1:] if len(message.command) > 1 else []
+    action = args[0].lower() if args else ""
+    if action in {"on", "yes", "enable", "1"}:
+        await dwelcome_on(chat_id)
+        return await message.reply_text("Default welcome message enabled for this chat.")
+    if action in {"off", "no", "disable", "0"}:
+        await dwelcome_off(chat_id)
+        return await message.reply_text("Default welcome message disabled for this chat.")
+    status = "enabled" if await is_dwelcome_on(chat_id) else "disabled"
+    return await message.reply_text(
+        f"Default welcome is {status}.\nUse /dwelcome on or /dwelcome off"
+    )
 
 
 @app.on_callback_query(filters.regex(r"^normal_welcome$"))

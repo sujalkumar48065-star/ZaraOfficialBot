@@ -58,3 +58,13 @@ async def rename_file(_, message: Message):
     finally:
         if os.path.exists(file_path):
             os.remove(file_path)
+
+
+__PLUGIN__ = "Rename"
+__HELP__ = """
+**Rename File**
+
+• `/rename <new name>` — reply to any media file to re-upload it with a new name
+
+The file extension is detected automatically.
+"""

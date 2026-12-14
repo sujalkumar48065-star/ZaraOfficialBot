@@ -541,6 +541,29 @@ async def skick_usr(c: app, m: Message):
     return
 
 
+@app.on_message(filters.command(["kickme"], C_HANDLER) & filters.group)
+async def kickme(_, m: Message):
+    """Let a member remove themselves from the group."""
+    user = m.from_user
+    if not user:
+        return await m.reply_text("I can't identify you, so I can't kick you.")
+    try:
+        member = await m.chat.get_member(user.id)
+    except RPCError:
+        member = None
+    if member and member.status in {enums.ChatMemberStatus.ADMINISTRATOR, enums.ChatMemberStatus.OWNER}:
+        return await m.reply_text("You are an admin here, I can't kick you.")
+    try:
+        await m.reply_text("As you wish. See you around!")
+        await m.chat.ban_member(user.id)
+        await m.chat.unban_member(user.id)
+        LOGGER.info(f"{user.id} kicked themselves in {m.chat.id}")
+    except ChatAdminRequired:
+        await m.reply_text("I need to be an admin with 'Ban users' permission to do that.")
+    except (RightForbidden, RPCError) as exc:
+        await m.reply_text(f"I couldn't kick you: {exc}")
+
+
 @app.on_message(filters.command(["dkick"], C_HANDLER) & restrict_filter)
 async def dkick_usr(c: app, m: Message):
     if len(m.text.split()) == 1 and not m.reply_to_message:
@@ -1038,8 +1061,7 @@ __HELP__ = """
  /dtban <userhandle> x(m/h/d): Silently bans a user for x time and delete the replied message. (via reply). m = minutes, h = hours, d = days.
  /unban: Unbans the user replied to or tagged.
 
-disable kickme by this command
- /kickme off
+ /kickme: Kick yourself out of the group (asks once).
 
 **Example:**
 `/ban @username`: this bans a user in the chat."""

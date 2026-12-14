@@ -1,17 +1,14 @@
 import os
-import requests
-import aiohttp
+from io import BytesIO
 import aiofiles
+import aiohttp
+import httpx
 from pyrogram import filters
 from pyrogram.types import Message
-from telegraph import Telegraph
-from urllib.parse import quote_plus
 
-from Curse import RMBG
+from Curse import LOGGER, RMBG
 from Curse.bot_class import app
 from Curse.vars import Config
-
-telegraph = Telegraph()
 
 # Remove Background Function
 async def RemoveBG(input_file_name):
@@ -43,17 +40,32 @@ async def rmbg_handler(bot, message):
         return await msg.edit("Reply to a photo to remove its background.")
 
     photo = await bot.download_media(replied)
-    success, result = await RemoveBG(photo)
-    os.remove(photo)
-
-    if not success:
-        err = result['errors'][0]
-        return await msg.edit(f"ERROR: {err['title']}\nDetails: {err.get('detail', 'No details provided.')}")
-
-    await message.reply_photo(photo=result, caption="Here is your image without background.")
-    await message.reply_document(document=result)
-    await msg.delete()
-    os.remove(result)
+    result_path = None
+    try:
+        success, result = await RemoveBG(photo)
+        if not success:
+            if isinstance(result, dict) and result.get("errors"):
+                err = result["errors"][0]
+                detail = err.get("detail") or err.get("title") or "Unknown error"
+            else:
+                detail = str(result)
+            return await msg.edit(f"Background removal failed: {detail}")
+        result_path = result
+        await message.reply_photo(
+            photo=result_path, caption="Here is your image without background."
+        )
+        await message.reply_document(document=result_path)
+        await msg.delete()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("RMBG failed: %s", exc)
+        await msg.edit("Background removal failed. Please try again later.")
+    finally:
+        for path in (photo, result_path):
+            if path and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
 
 
 # /write Command
@@ -66,32 +78,42 @@ async def write_handler(_, message: Message):
     else:
         return await message.reply_text("Reply to text or use `/write <text>`.")
 
-    m = await message.reply_text("Writing your text... ")
-    response = requests.get(f"https://apis.xditya.me/write?text={quote_plus(text)}").url
-    caption = f"""
- ᴛᴇxᴛ ᴡʀɪᴛᴛᴇɴ sᴜᴄᴄᴇssғᴜʟʟʏ
+    if len(text) > 1000:
+        return await message.reply_text("That text is too long. Keep it under 1000 characters.")
 
- ʙᴏᴛ: [{Config.BOT_NAME}](https://t.me/{Config.BOT_USERNAME})
- ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ: {message.from_user.mention}
-"""
-    await m.delete()
-    await message.reply_photo(photo=response, caption=caption)
+    status = await message.reply_text("Writing your text...")
+    try:
+        async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
+            response = await client.get(
+                "https://apis.xditya.me/write", params={"text": text}
+            )
+        if response.status_code != 200 or not response.content:
+            return await status.edit("The handwriting service is unavailable right now.")
+        if not response.headers.get("content-type", "").startswith("image/"):
+            return await status.edit("The handwriting service returned an unexpected response.")
 
+        buffer = BytesIO(response.content)
+        buffer.name = "handwriting.jpg"
+        credit = f"@{Config.BOT_USERNAME}" if Config.BOT_USERNAME else Config.BOT_NAME
+        await message.reply_photo(
+            photo=buffer,
+            caption=f"Handwritten by **{credit}**",
+        )
+        await status.delete()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("Handwriting service failed: %s", exc)
+        await status.edit("The handwriting service is unavailable right now.")
 
 
 # Plugin Info
 __PLUGIN__ = "Media Tools"
 
 __HELP__ = """
-**Tools & Media Uploaders:**
+**Media Tools**
 
-Upload media/text to various services:
+• `/write <text>` — turn text into a handwriting-style image
+• `/rmbg` — reply to a photo to remove its background
+  (requires an RMBG_API key from remove.bg)
 
- **Media Uploaders**
-• `/envs` – Upload any file or text to envs.sh
-• `/catbox` – Upload file to catbox.moe (no DMCA)
-
- **Extra Tools**
-• `/rmbg` – Remove background from a photo
-• `/write` – Convert replied text to handwriting style image
+For file hosting, use /envs or /catbox.
 """

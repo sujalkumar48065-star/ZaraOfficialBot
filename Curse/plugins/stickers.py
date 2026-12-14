@@ -96,7 +96,7 @@ async def _vidstick(_, message):
 
 
 @app.on_message(filters.command("getvideo"), group=333)
-async def _vidstick(_, message):
+async def _getvideo(_, message):
     chat_id = message.chat.id
     replied = message.reply_to_message
     if replied and replied.animation:
@@ -542,7 +542,6 @@ __HELP__ = """
  /pkang: Reply to a image type sticker to get full pack.
  /stickerinfo (/stinfo) : Reply to any sticker to get it's info.
  /stickerid Reply to a sticker message to get the sticker ID and emoji.
- /stickers < query >: Search for sticker packs based on the given query.
  /getsticker: Reply to a sticker message to get the sticker as a document.
  /getvidsticker: Reply to a video sticker message to get the video as an animation.
  /getvideo: Reply to a GIF message to get the GIF as a video.

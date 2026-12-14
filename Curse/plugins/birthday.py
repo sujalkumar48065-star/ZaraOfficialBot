@@ -355,7 +355,7 @@ __PLUGIN__ = "Birthday"
 __HELP__ = """
 
  /remember [reply to user] [DOB] : To registers user date of birth in my database. If not replied to user then the DOB givien will be treated as yours
- /nextbdays (/nbdays,/brithdays,/bdays) : Return upcoming birthdays of 10 users
+ /nextbdays (/nbdays,/birthdays,/bdays) : Return upcoming birthdays of 10 users
  /removebday (/rmbday) : To remove birthday from database (One can only remove their data from database not of others)
  /settingbday (/sbday) : To configure the settings for wishing and all for the chat
  /getbday (/gbday,/mybirthday,/mybday) [reply to user] : If replied to user get the replied user's birthday else returns your birthday

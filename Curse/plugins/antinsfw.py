@@ -18,7 +18,7 @@ from pyrogram import filters
 
 from Curse import LOGGER
 from Curse.bot_class import app
-from Curse.database.toggle_mongo import is_nsfw_on, nsfw_off, nsfw_on
+from Curse.database.toggle_mongo import antinsfw_off, antinsfw_on, is_antinsfw_on
 from Curse.extras.errors import capture_err
 from Curse.utils.custom_filters import admin_filter
 from Curse.vars import Config
@@ -164,7 +164,7 @@ async def _check_and_enforce(message) -> None:
 async def detect_nsfw(_, message):
     if not _configured():
         return
-    if not await is_nsfw_on(message.chat.id):
+    if not await is_antinsfw_on(message.chat.id):
         return
     await _check_and_enforce(message)
 
@@ -200,10 +200,10 @@ async def nsfw_enable_disable(_, message):
         return await message.reply_text(UNCONFIGURED_TEXT)
     status = message.text.split(None, 1)[1].strip().lower()
     if status in ("on", "yes"):
-        await nsfw_on(message.chat.id)
+        await antinsfw_on(message.chat.id)
         await message.reply_text("Anti-NSFW scanning enabled for this chat.")
     elif status in ("off", "no"):
-        await nsfw_off(message.chat.id)
+        await antinsfw_off(message.chat.id)
         await message.reply_text("Disabled AntiNSFW System.")
     else:
         await message.reply_text("Unknown option, use /antinsfw on or /antinsfw off")

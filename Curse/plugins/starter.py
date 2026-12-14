@@ -21,6 +21,7 @@ from Curse.utils.text_style import blockquote, smallcaps, smallcaps_html, stylis
 from Curse.vars import Config
 from Curse.utils.paginate import paginate_modules
 from Curse.utils import styled_ui
+from pathlib import Path
 
 C_HANDLER = Config.PREFIX_HANDLER
 
@@ -30,40 +31,73 @@ def _telegram_url(username, query=""):
     return f"https://t.me/{username}{query}" if username else "https://t.me/"
 
 
+def _botapi_parse_mode(value):
+    if not value:
+        return None
+    name = getattr(value, "name", str(value)).lower()
+    if "html" in name:
+        return "HTML"
+    if "markdown" in name or name == "md":
+        return "Markdown"
+    return None
+
+
 async def _reply_start_video(message, caption, reply_markup=None, parse_mode=None, quote=True):
-    rows = getattr(reply_markup, "inline_keyboard", None)
+    """Send the start screen, degrading gracefully: photo -> video -> plain text."""
+    rows = getattr(reply_markup, "inline_keyboard", None) or []
+    caption = stylish(caption)
+    api_mode = _botapi_parse_mode(parse_mode)
+    start_image = Path(__file__).resolve().parents[2] / "assets" / "start.jpg"
+
+    if rows and start_image.exists():
+        sent = await styled_ui.send_photo(
+            message.chat.id,
+            str(start_image),
+            caption,
+            rows,
+            parse_mode=api_mode,
+            reply_to=message.id if quote else None,
+        )
+        if sent:
+            return sent
     if rows:
         sent = await styled_ui.send_video(
             message.chat.id,
             StartVideo,
             caption,
             rows,
-            parse_mode="html" if str(parse_mode).lower().endswith("html") else None,
+            parse_mode=api_mode,
             reply_to=message.id if quote else None,
         )
         if sent:
             return sent
-    from pathlib import Path as _Path
-    _start_image = _Path(__file__).resolve().parents[2] / "assets" / "start.jpg"
-    if _start_image.exists():
-        sent = await styled_ui.send_photo(
-            message.chat.id,
-            str(_start_image),
+
+    try:
+        if start_image.exists():
+            return await message.reply_photo(
+                photo=str(start_image),
+                caption=caption,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+                quote=quote,
+            )
+        return await message.reply_video(
+            video=StartVideo,
+            caption=caption,
+            reply_markup=reply_markup,
+            parse_mode=parse_mode,
+            quote=quote,
+            supports_streaming=True,
+        )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Start media failed, falling back to text: %s", exc)
+        return await message.reply_text(
             caption,
-            rows or [],
-            parse_mode="html" if str(parse_mode).lower().endswith("html") else None,
-            reply_to=message.id if quote else None,
+            reply_markup=reply_markup,
+            parse_mode=parse_mode,
+            quote=quote,
+            disable_web_page_preview=True,
         )
-        if sent:
-            return sent
-    return await message.reply_video(
-        video=StartVideo,
-        caption=caption,
-        reply_markup=reply_markup,
-        parse_mode=parse_mode,
-        quote=quote,
-        supports_streaming=True,
-    )
 
 
 def _back_close_markup(back_callback="start_back"):
@@ -202,10 +236,15 @@ A magic-powered Telegram bot built to manage your groups and make things fun.
 Don't forget to check out the About Me section below for all the cool stuff I can do!
 """
 
-        await q.edit_message_caption(
-            caption=stylish(cpt),
-            reply_markup=(await gen_start_kb(q.message)),
-        )
+        keyboard = await gen_start_kb(q.message)
+        rows = getattr(keyboard, "inline_keyboard", None) or []
+        if await styled_ui.edit_caption(
+            q.message.chat.id, q.message.id, stylish(cpt), rows
+        ) is None:
+            await q.edit_message_caption(
+                caption=stylish(cpt),
+                reply_markup=keyboard,
+            )
     except MessageNotModified:
         pass
     await q.answer()
@@ -429,7 +468,7 @@ Commands available."""
         elif mod_match:
             page = int(mod_match.group(1))
             module = mod_match.group(2)
-            text = (
+            text = stylish(
                 "**{} {}**\n".format(
                     smallcaps("Available commands for"),
                     smallcaps(module.replace("_", " ").title()),

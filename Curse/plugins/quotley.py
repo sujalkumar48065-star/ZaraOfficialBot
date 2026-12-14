@@ -1,3 +1,4 @@
+import os
 from io import BytesIO
 
 from pyrogram import Client, filters
@@ -223,11 +224,20 @@ async def pyrogram_to_quotly(messages):
         else:
             the_message_dict_to_append["replyMessage"] = {}
         payload["messages"].append(the_message_dict_to_append)
-    r = await fetch.post("https://bot.lyo.su/quote/generate.png", json=payload)
-    if not r.is_error:
-        return r.read()
-    else:
-        raise QuotlyException(r.json())
+    endpoints = [
+        os.environ.get("QUOTLY_API_URL", "https://quote.yuri.ly/generate.png"),
+        "https://bot.lyo.su/quote/generate.png",
+    ]
+    last_error = None
+    for endpoint in dict.fromkeys(endpoints):
+        try:
+            response = await fetch.post(endpoint, json=payload, timeout=45)
+            if response.status_code == 200 and response.content:
+                return response.content
+            last_error = f"{endpoint} -> HTTP {response.status_code}"
+        except Exception as exc:  # noqa: BLE001
+            last_error = f"{endpoint} -> {exc}"
+    raise QuotlyException(last_error or "quote service unavailable")
 
 
 def isArgInt(txt) -> list:
@@ -263,9 +273,9 @@ async def msg_quotly_cmd(self: Client, ctx: Message):
                 return await ctx.reply_text("ᴄᴏᴜʟᴅɴ'ᴛ ᴄʀᴇᴀᴛᴇ ǫᴜᴏᴛᴇ.")
             try:
                 make_quotly = await pyrogram_to_quotly(messages)
-                bio_sticker = BytesIO(make_quotly)
-                bio_sticker.name = "biosticker.webp"
-                return await ctx.reply_sticker(bio_sticker)
+                bio_quote = BytesIO(make_quotly)
+                bio_quote.name = "quote.png"
+                return await ctx.reply_photo(bio_quote)
             except Exception:
                 return await ctx.reply("ᴄᴏᴜʟᴅɴ'ᴛ ᴄʀᴇᴀᴛᴇ ǫᴜᴏᴛᴇ.")
     try:
@@ -277,9 +287,9 @@ async def msg_quotly_cmd(self: Client, ctx: Message):
         return await ctx.reply("ᴄᴏᴜʟᴅɴ'ᴛ ᴄʀᴇᴀᴛᴇ ǫᴜᴏᴛᴇ.")
     try:
         make_quotly = await pyrogram_to_quotly(messages)
-        bio_sticker = BytesIO(make_quotly)
-        bio_sticker.name = "biosticker.webp"
-        return await ctx.reply_sticker(bio_sticker)
+        bio_quote = BytesIO(make_quotly)
+        bio_quote.name = "quote.png"
+        return await ctx.reply_photo(bio_quote)
     except Exception as e:
         return await ctx.reply(f"ERROR: {e}")
 

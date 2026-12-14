@@ -48,12 +48,12 @@ def _log_pyrogram_start_error(client_name, exc):
             error_name,
         )
         LOGGER.error(
-            "Fix Railway variable BOT_TOKEN with the full token from @BotFather, not a Genius/OAuth token."
+            "Fix the BOT_TOKEN environment variable with the full token from @BotFather, not a Genius/OAuth token."
         )
         return
     if error_name in CONFIG_ERROR_NAMES:
         LOGGER.error(
-            "%s login failed: check API_ID and API_HASH in Railway (%s).",
+            "%s login failed: check API_ID and API_HASH environment variables (%s).",
             client_name,
             error_name,
         )
@@ -113,10 +113,13 @@ class app(Client):
         await self.set_bot_commands(
             [
                 BotCommand("start", "Sᴛᴀʀᴛ's Tʜᴇ Bᴏᴛ"),
-                BotCommand("alive", "for Checking bot alive or not"),
-                BotCommand("play", "play music"),
-                BotCommand("help", "Cᴏᴍᴍᴀɴᴅ Lɪsᴛ"),
-                BotCommand("afk","Aᴡᴀʏ Fʀᴏᴍ Cʜᴀᴛ")
+                BotCommand("alive", "Check bot status and uptime"),
+                BotCommand("help", "Browse all commands"),
+                BotCommand("music", "Download a song"),
+                BotCommand("google", "Search the web"),
+                BotCommand("img", "Search images"),
+                BotCommand("tr", "Translate a replied message"),
+                BotCommand("afk", "Set yourself away from chat")
             ]
         )
         meh = await self.get_me()  # Get bot info from pyrogram client
@@ -157,28 +160,29 @@ class app(Client):
         LOGGER.info("Bot Started Successfully!\n")
 
     async def stop(self):
-        """Stop the bot and send a message to MESSAGE_DUMP telling that the bot has stopped."""
+        """Stop the bot, flush the cloud database, and upload the log file."""
         runtime = strftime("%Hh %Mm %Ss", gmtime(_now_seconds() - UPTIME))
         LOGGER.info("Uploading logs before stopping...!\n")
-        # Send Logs to MESSAGE_DUMP and LOG_CHANNEL
-        await self.send_document(
-            MESSAGE_DUMP,
-            document=LOGFILE,
-            caption=(
-                "Bot Stopped!\n\n" f"Uptime: {runtime}\n" f"<code>{LOG_DATETIME}</code>"
-            ),
-        )
-        scheduler.remove_all_jobs()
-        if MESSAGE_DUMP:
-            # LOG_CHANNEL is not necessary
+        try:
             await self.send_document(
                 MESSAGE_DUMP,
                 document=LOGFILE,
-                caption=f"Uptime: {runtime}",
+                caption=(
+                    "Bot Stopped!\n\n" f"Uptime: {runtime}\n" f"<code>{LOG_DATETIME}</code>"
+                ),
             )
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.warning("Could not upload the shutdown log: %s", exc)
+        try:
+            scheduler.remove_all_jobs()
+        except Exception:  # noqa: BLE001
+            pass
         if getattr(self, "_self_ping_task", None) is not None:
             self._self_ping_task.cancel()
-        await tgdb.store.shutdown()
+        try:
+            await tgdb.store.shutdown()
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.error("Cloud database flush failed: %s", exc)
         try:
             from Curse.extras.https import fetch, session
             if not session.closed:
@@ -186,7 +190,10 @@ class app(Client):
             await fetch.aclose()
         except Exception:
             pass
-        await super().stop()
+        try:
+            await super().stop()
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.warning("Pyrogram shutdown warning: %s", exc)
         MongoDB.close()
         LOGGER.info(
             f"""Bot Stopped.

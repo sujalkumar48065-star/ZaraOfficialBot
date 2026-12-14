@@ -92,3 +92,13 @@ async def get_stats(_, m: Message):
         parse_mode=enums.ParseMode.HTML,
         disable_web_page_preview=True,
     )
+
+
+__PLUGIN__ = "Statistics"
+__HELP__ = """
+**Statistics** (support staff)
+
+• `/stats` — database and cache statistics for the bot
+
+Restricted to support staff.
+"""

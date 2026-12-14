@@ -1,226 +1,156 @@
+"""Google / Pinterest / Bing search and image search.
+
+Web search uses ``search-engine-parser`` first (the original integration) and
+falls back to DuckDuckGo Lite when Google throttles us.  Image search keeps the
+original ``sugoi`` provider and falls back to Pinterest / Bing HTML scraping.
+"""
+
+from __future__ import annotations
+
 from traceback import format_exc
-import requests
-from requests import get
-import json
-from pyrogram import filters, Client
-from pyrogram.types import InputMediaPhoto, Message
+
+from pyrogram import Client, filters
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Message
 from search_engine_parser.core.engines.google import Search as GoogleSearch
-from search_engine_parser.core.exceptions import (NoResultsFound,
-                                                  NoResultsOrTrafficError)
+from search_engine_parser.core.exceptions import NoResultsFound, NoResultsOrTrafficError
 
 from Curse import LOGGER, SUPPORT_CHANNEL
-from Curse.bot_class import app
-from Curse.utils.custom_filters import command
-from Curse.utils.http_helper import *
-from Curse.utils.kbhelpers import ikb
-from Curse.extras.https import fetch
 from Curse import PREFIX_HANDLER as COMMAND_HANDLER
-
-#have to add youtube
+from Curse.bot_class import app
+from Curse.utils.web_search import (
+    bing_images,
+    bing_search,
+    ddg_search,
+    pinterest_images,
+    sugoi_images,
+)
 
 gsearch = GoogleSearch()
 SEARCHING_TEXT = "sᴇᴀʀᴄʜɪɴɢ..."
+
+
+async def _web_results(query: str) -> list[tuple[str, str]]:
+    """Google first, DuckDuckGo as a fallback."""
+    try:
+        result = await gsearch.async_search(query)
+        rows = [
+            (item.get("titles") or item.get("title") or "", item.get("links") or item.get("link") or "")
+            for item in result
+        ]
+        rows = [(title, link) for title, link in rows if title and link]
+        if rows:
+            return rows[:5]
+    except (NoResultsFound, NoResultsOrTrafficError):
+        pass
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Google search failed for %r: %s", query, exc)
+    try:
+        rows = await bing_search(query, limit=5)
+        if rows:
+            return rows
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Bing search failed for %r: %s", query, exc)
+    return await ddg_search(query, limit=5)
 
 
 @app.on_message(filters.command(["google", "googlu"], COMMAND_HANDLER), group=101012)
 async def g_search(c: app, m: Message):
     split = m.text.split(None, 1)
     if len(split) == 1:
-        return await m.reply_text("ʜᴇʏ ɢɪᴠᴇ me a Querry to search")
+        return await m.reply_text("Give me a query to search, e.g. /google python tutorials")
     to_del = await m.reply_text(SEARCHING_TEXT)
     query = split[1]
     try:
-        result = await gsearch.async_search(query)
-        keyboard = ikb(
-            [
-                [
-                    (
-                        f"{result[0]['titles']}",
-                        f"{result[0]['links']}",
-                        "url",
-                    ),
-                ],
-                [
-                    (
-                        f"{result[1]['titles']}",
-                        f"{result[1]['links']}",
-                        "url",
-                    ),
-                ],
-                [
-                    (
-                        f"{result[2]['titles']}",
-                        f"{result[2]['links']}",
-                        "url",
-                    ),
-                ],
-                [
-                    (
-                        f"{result[3]['titles']}",
-                        f"{result[3]['links']}",
-                        "url",
-                    ),
-                ],
-                [
-                    (
-                        f"{result[4]['titles']}",
-                        f"{result[4]['links']}",
-                        "url",
-                    ),
-                ],
-            ]
-        )
-
-        txt = f"Here are the results of requested query **{query.upper()}**"
+        rows = await _web_results(query)
+    except Exception as exc:  # noqa: BLE001
         await to_del.delete()
-        await m.reply_text(txt, reply_markup=keyboard)
-        return
-    except NoResultsFound:
-        await to_del.delete()
-        await m.reply_text("No result found corresponding to your query")
-        return
-    except NoResultsOrTrafficError:
-        await to_del.delete()
-        await m.reply_text("No result found due to too many traffic")
-        return
-    except Exception as e:
-        await to_del.delete()
-        await m.reply_text(f"Got an error:\nReport it at @{SUPPORT_CHANNEL}")
-        LOGGER.error(e)
+        LOGGER.error("Web search failed: %s", exc)
         LOGGER.error(format_exc())
-        return
-
-# ------------------------------------------------------------------------------------- #
-
-from pyrogram import filters
-from pyrogram.errors import exceptions
-from pyrogram.types import InputMediaPhoto
-
-from Curse.bot_class import app
-from Curse.extras.https import fetch
+        return await m.reply_text(
+            f"Search failed right now.\nReport it at @{SUPPORT_CHANNEL}"
+        )
+    await to_del.delete()
+    if not rows:
+        return await m.reply_text("No result found for that query.")
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(title[:60], url=link)] for title, link in rows
+        ]
+    )
+    await m.reply_text(
+        f"Here are the results for **{query.upper()}**",
+        reply_markup=keyboard,
+        disable_web_page_preview=True,
+    )
+    return
 
 
 @app.on_message(filters.command(["pinterest", "img"], COMMAND_HANDLER), group=19092)
 async def pinterest(_, message):
     chat_id = message.chat.id
-
     try:
         query = message.text.split(None, 1)[1]
-    except:
-        return await message.reply("Input image name for search ")
+    except IndexError:
+        return await message.reply_text("Give me an image name to search.")
 
-    search_message = await message.reply(SEARCHING_TEXT)
-
+    search_message = await message.reply_text(SEARCHING_TEXT)
     try:
-        response = await fetch.get(f"https://pinterest-api-one.vercel.app/?q={query}")
-        images = response.json()
-    except Exception as e:
-        return await message.reply(f"Error\n{e}")
+        images = await pinterest_images(query, limit=6)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Pinterest search failed: %s", exc)
+        images = await bing_images(query, limit=6)
 
-    images_url = images["images"]
+    if not images:
+        return await search_message.edit_text("Couldn't find images for that query.")
 
-    media_group = []
-
-    for url in images_url[:5]:
-        media_group.append(InputMediaPhoto(media=url))
-
+    media = [InputMediaPhoto(media=url) for url in images]
     try:
         await search_message.delete()
-
         await _.send_media_group(
-            chat_id=chat_id, media=media_group, reply_to_message_id=message.id
+            chat_id=chat_id, media=media, reply_to_message_id=message.id
         )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Pinterest media group failed: %s", exc)
+        await message.reply_text("Couldn't load those images. Try another query.")
 
-        media_group = []
 
-        for url in images_url[5:2]:
-            media_group.append(InputMediaPhoto(media=url))
+async def _send_image_results(_, message: Message, text: str, kind: str):
+    search_message = await message.reply_text(SEARCHING_TEXT)
+    try:
+        images = await sugoi_images(kind, text, limit=7)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("%s image search failed: %s", kind, exc)
+        images = []
 
-        await _.send_media_group(chat_id=chat_id, media=media_group)
+    if not images:
+        return await search_message.edit_text("Couldn't find images for that query.")
 
-    except exceptions.ChatWriteForbidden:
-        await message.reply_text("First give me rights to send messages in the chat")
-    except exceptions.bad_request_400.WebpageMediaEmpty:
-        await message.reply_text(
-            "There's been an error. Please try again with a different query."
-        )
-    except Exception as e:
-        await message.reply(f"Error\n{e}")
+    media = [InputMediaPhoto(media=url) for url in images]
+    try:
+        await search_message.delete()
+        await message.reply_media_group(media=media)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Image media group failed: %s", exc)
+        await message.reply_text("Couldn't load those images. Try another query.")
 
-# ------------------------------------------------------------------------------------- #
 
-# Command handler for the '/bingimg' command
 @app.on_message(filters.command(["bingimg", "bimg"], COMMAND_HANDLER), group=2424)
 async def bingimg_search(client: Client, message: Message):
     try:
-        text = message.text.split(None, 1)[
-            1
-        ]  # Extract the query from command arguments
+        text = message.text.split(None, 1)[1]
     except IndexError:
-        return await message.reply_text(
-            "Provide me a query to search!"
-        )  # Return error if no query is provided
-
-    search_message = await message.reply_text(SEARCHING_TEXT)
-
-    # Send request to Bing image search API using fetch function
-    bingimg_url = "https://sugoi-api.vercel.app/bingimg?keyword=" + text
-    resp = await fetch.get(bingimg_url)
-    images = json.loads(resp.text)  # Parse the response JSON into a list of image URLs
-
-    media = []
-    count = 0
-    for img in images:
-        if count == 7:
-            break
-
-        # Create InputMediaPhoto object for each image URL
-        media.append(InputMediaPhoto(media=img))
-        count += 1
-
-    # Send the media group as a reply to the user
-    await message.reply_media_group(media=media)
-
-    # Delete the searching message and the original command message
-    await search_message.delete()
-    await message.delete()
+        return await message.reply_text("Provide me a query to search!")
+    await _send_image_results(client, message, text, "bingimg")
 
 
-# Command handler for the '/googleimg' command
 @app.on_message(filters.command(["googleimg", "gimg"], COMMAND_HANDLER), group=2525)
 async def googleimg_search(client: Client, message: Message):
     try:
-        text = message.text.split(None, 1)[
-            1
-        ]  # Extract the query from command arguments
+        text = message.text.split(None, 1)[1]
     except IndexError:
-        return await message.reply_text(
-            "Provide me a query to search!"
-        )  # Return error if no query is provided
+        return await message.reply_text("Provide me a query to search!")
+    await _send_image_results(client, message, text, "googleimg")
 
-    search_message = await message.reply_text(SEARCHING_TEXT)
-
-    # Send request to Google image search API using fetch function
-    googleimg_url = "https://sugoi-api.vercel.app/googleimg?keyword=" + text
-    resp = await fetch.get(googleimg_url)
-    images = json.loads(resp.text)  # Parse the response JSON into a list of image URLs
-
-    media = []
-    count = 0
-    for img in images:
-        if count == 7:
-            break
-
-        # Create InputMediaPhoto object for each image URL
-        media.append(InputMediaPhoto(media=img))
-        count += 1
-
-    # Send the media group as a reply to the user
-    await message.reply_media_group(media=media)
-
-    # Delete the searching message and the original command message
-    await search_message.delete()
-    await message.delete()
 
 # ===================================================================================== #
 __PLUGIN__ = "Google"
@@ -234,12 +164,11 @@ __HELP__ = """
 **Search**
 
 **Available commands:**
- /google `<query>` : Search the google for the given query.
- /img (/pinterest) `<query>` : It retrieves and displays images obtained through a pinterest image search.
- /googleimg <search query>: It retrieves and displays images obtained through a Google image search.
- /bingimg <search query>: It retrieves and displays images obtained through a Bing image search.
- /ig (/instagram , /insta) <reel's url> : Download reel from it's url
+ /google `<query>` : Search the web for the given query.
+ /img (/pinterest) `<query>` : Retrieve images from a Pinterest search.
+ /googleimg <search query>: Retrieve images from a Google image search.
+ /bingimg <search query>: Retrieve images from a Bing image search.
 
 **Example:**
-`/google SEX`: return top 5 reuslts.
+`/google Python tutorials`: returns the top 5 results.
 """

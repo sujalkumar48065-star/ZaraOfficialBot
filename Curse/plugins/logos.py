@@ -2,11 +2,12 @@ import glob
 import io
 import os
 import random
+import uuid
 
 from PIL import Image, ImageDraw, ImageFont
 from pyrogram import filters
 
-from Curse import OWNER_ID, SUPPORT_GROUP
+from Curse import LOGGER, SUPPORT_GROUP
 from Curse.bot_class import app
 from Curse.extras.https import fetch
 from Curse.vars import Config
@@ -244,75 +245,74 @@ LOGO_LINKS = [
 ]
 
 
+def _text_size(draw, text, font):
+    if hasattr(draw, "textbbox"):
+        left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+        return right - left, bottom - top
+    return draw.textsize(text, font=font)
+
+
+async def _fetch_background():
+    for _ in range(8):
+        url = random.choice(LOGO_LINKS)
+        try:
+            response = await fetch.get(url)
+            if response.status_code == 200 and len(response.content) > 1000:
+                return Image.open(io.BytesIO(response.content))
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
 @app.on_message(filters.command("logo"))
 async def lego(client, message):
-    quew = message.text.split("/logo ")[-1]
+    parts = (message.text or "").split(None, 1)
+    text = parts[1].strip() if len(parts) > 1 else ""
+    if not text:
+        return await message.reply("Please give me a text for the logo.")
+    if len(text) > 40:
+        return await message.reply("That text is too long. Keep it under 40 characters.")
 
-    if message.from_user.id != OWNER_ID and not quew:
-        await message.reply("Please give me a text for the logo.")
-        return
-
-    pesan = await message.reply("Generating logo. Please wait...")
-
+    status = await message.reply("Generating your logo...")
+    fname = f"logo_{uuid.uuid4().hex}.png"
     try:
-        text = message.text.split("/logo ")[-1]
-
-        randc = random.choice(LOGO_LINKS)
-
-        response = await fetch.get(randc)
-        img = Image.open(io.BytesIO(response.content))
+        img = await _fetch_background()
+        if img is None:
+            return await status.edit("The logo gallery is unavailable right now. Please try again.")
 
         draw = ImageDraw.Draw(img)
+        width, height = img.size
+        fonts = glob.glob("./Curse/extras/Logo/*")
+        if not fonts:
+            return await status.edit("The logo fonts are missing on this server.")
+        font = ImageFont.truetype(random.choice(fonts), 120)
+        text_width, text_height = _text_size(draw, text, font)
 
-        image_widthz, image_heightz = img.size
+        x = (width - text_width) / 2
+        y = (height - text_height) / 2
+        draw.text((x, y), text, font=font, fill="white", stroke_width=1, stroke_fill="black")
 
-        fnt = glob.glob("./Curse/extras/Logo/*")
-
-        randf = random.choice(fnt)
-
-        font = ImageFont.truetype(randf, 120)
-
-        w, h = draw.textsize(text, font=font)
-
-        h += int(h * 0.21)
-
-        image_width, image_height = img.size
-
-        draw.text(
-            ((image_widthz - w) / 2, (image_heightz - h) / 2),
-            text,
-            font=font,
-            fill=(255, 255, 255),
-        )
-
-        x = (image_widthz - w) / 2
-        y = (image_heightz - h) / 2 + 6
-
-        draw.text(
-            (x, y), text, font=font, fill="white", stroke_width=1, stroke_fill="black"
-        )
-
-        fname = "Curse.png"
-
-        img.save(fname, "png")
-
+        img.save(fname, "PNG")
         credit = f"@{Config.BOT_USERNAME}" if Config.BOT_USERNAME else Config.BOT_NAME
-        await client.send_photo(message.chat.id, photo=fname, caption=f" 𝗠𝗮𝗱𝗲 𝗕𝘆 **{credit}**")
-
-        await pesan.delete()
-
-        if os.path.exists(fname):
-            os.remove(fname)
-
-    except Exception as e:
+        await message.reply_photo(photo=fname, caption=f"Made by **{credit}**")
+        await status.delete()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("Logo generation failed: %s", exc)
         support = f"@{SUPPORT_GROUP}" if SUPPORT_GROUP else "support"
-        await message.reply(f"Error. Report to {support}: {e}")
+        await status.edit(f"Logo generation failed. Please try again, or report it to {support}.")
+    finally:
+        if os.path.exists(fname):
+            try:
+                os.remove(fname)
+            except OSError:
+                pass
 
 
 __PLUGIN__ = "Logo"
-
 __HELP__ = """
-** Logo Maker**
+**Logo Maker**
 
- /logo <with text> : To draw a logo.
+• `/logo <text>` — draw your text on a random background
+
+Example: `/logo Zara`
 """

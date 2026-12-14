@@ -1,31 +1,24 @@
 from Curse.database.dbname import dbname
 
-nsfwdb = dbname.nsfw
 dwelcomedb = dbname.dwelcome
 fungamesdb = dbname.fungames
 mememodedb = dbname.meme
 nekomodedb = dbname.nekomode
+antinsfwdb = dbname.antinsfw
 
-"""NSFW System"""
-
-
-async def is_nsfw_on(chat_id: int) -> bool:
-    chat = await nsfwdb.find_one({"chat_id": chat_id})
-    return chat
+async def is_antinsfw_on(chat_id: int) -> bool:
+    chat = await antinsfwdb.find_one({"chat_id_toggle": chat_id})
+    return bool(chat)
 
 
-async def nsfw_on(chat_id: int):
-    is_nsfw = await is_nsfw_on(chat_id)
-    if is_nsfw:
+async def antinsfw_on(chat_id: int):
+    if await is_antinsfw_on(chat_id):
         return
-    return await nsfwdb.insert_one({"chat_id": chat_id})
+    return await antinsfwdb.insert_one({"chat_id_toggle": chat_id})
 
 
-async def nsfw_off(chat_id: int):
-    is_nsfw = await is_nsfw_on(chat_id)
-    if not is_nsfw:
-        return
-    return await nsfwdb.delete_one({"chat_id": chat_id})
+async def antinsfw_off(chat_id: int):
+    return await antinsfwdb.delete_one({"chat_id_toggle": chat_id})
 
 
 async def is_nekomode_on(chat_id: int) -> bool:

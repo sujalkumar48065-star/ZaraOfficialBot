@@ -84,3 +84,15 @@ async def list_blacklist_chats(_, m: Message):
         txt = "No chats are currently blacklisted!"
     await m.reply_text(txt)
     return
+
+
+__PLUGIN__ = "Chat Blacklist"
+__HELP__ = """
+**Chat Blacklist** (bot developers)
+
+• `/blchat <chat_id> [reason]` — blacklist a chat
+• `/unblchat <chat_id>` / `/rmblchat` — remove a chat from the blacklist
+• `/blchats` / `/blchatlist` — list blacklisted chats
+
+Developer-only tools; they never appear in normal group menus.
+"""

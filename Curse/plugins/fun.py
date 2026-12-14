@@ -11,18 +11,19 @@ from Curse.database.toggle_mongo import fungames_off, fungames_on, is_fungames_o
 from Curse.utils.custom_filters import admin_filter
 
 
-@app.on_message(filters.command("games on") & admin_filter)
-async def enable_game_commands(client, message: Message):
+@app.on_message(filters.command("games") & admin_filter)
+async def game_toggle(client, message: Message):
     chat_id = message.chat.id
-    await fungames_on(chat_id)
-    await message.reply("Game commands have been enabled.")
-
-
-@app.on_message(filters.command("games off") & admin_filter)
-async def disable_game_commands(client, message: Message):
-    chat_id = message.chat.id
-    await fungames_off(chat_id)
-    await message.reply("Game commands have been disabled.")
+    args = message.command[1:] if len(message.command) > 1 else []
+    action = args[0].lower() if args else ""
+    if action in {"on", "yes", "enable", "1"}:
+        await fungames_on(chat_id)
+        return await message.reply("Game commands have been enabled.")
+    if action in {"off", "no", "disable", "0"}:
+        await fungames_off(chat_id)
+        return await message.reply("Game commands have been disabled.")
+    status = "enabled" if await is_fungames_on(chat_id) else "disabled"
+    return await message.reply(f"Game commands are {status}.\nUse /games on or /games off")
 
 
 @app.on_message(filters.command("dice"))
@@ -96,13 +97,9 @@ async def fun_memes_callback(_, query: CallbackQuery, todo="commands"):
         " /mememode off : Disables fun meme mode.\n\n"
         " /memes - Retrieves a random meme from various meme subreddits.\n"
         " /dank - Retrieves a random meme from the dankmemes subreddit.\n"
-        " /lolimeme - Retrieves a random meme from the lolimemes subreddit.\n"
-        " /hornyjail - Retrieves a random meme from the Hornyjail subreddit.\n"
         " /wmeme - Retrieves a random meme from the wholesomememes subreddit.\n"
         " /fbi - Retrieves a random meme from the fbi subreddit.\n"
-        " /teen - Retrieves a random meme from the teenagers subreddit.\n"
         " /shitposting - Retrieves a random meme from the shitposting subreddit.\n"
-        " /hmeme - Retrieves a random meme from the Hmemes subreddit.\n"
         " /cursed - Retrieves a random meme from the cursedcomments subreddit.\n"
         " /pewds - Retrieves a random meme from the Pewds subreddit.\n",
         reply_markup=InlineKeyboardMarkup(

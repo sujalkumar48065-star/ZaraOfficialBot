@@ -37,3 +37,13 @@ async def envs_upload(c, m: Message):
                 await _cleanup(fp)
         except Exception as e:
             await status.edit(f" envs.sh error: `{e}`")
+
+
+__PLUGIN__ = "File Host"
+__HELP__ = """
+**File Host**
+
+• `/envs` — reply to text or any media file to get a direct link from envs.sh
+
+Files stay available for as long as the host keeps them.
+"""

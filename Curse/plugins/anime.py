@@ -2180,7 +2180,7 @@ async def get_user_activity(id_, user, duser=None):
         duser = user
     btn = [[InlineKeyboardButton("Back", callback_data=f"getusrbc_{duser}")]]
     return [
-        f"https://img.anili.st/user/{id_}?a={time.time()}",
+        f"https://img.anili.st/user/{id_}?a={time()}",
         msg,
         InlineKeyboardMarkup(btn),
     ]
@@ -2335,7 +2335,7 @@ async def get_user_favourites(id_, user, req, page, sighs, duser=None):
         [InlineKeyboardButton("Back", callback_data=f"myfavs_{id_}_{sighs}_{user}")]
     )
     return [
-        f"https://img.anili.st/user/{id_}?a=({time.time()})",
+        f"https://img.anili.st/user/{id_}?a=({time()})",
         msg,
         InlineKeyboardMarkup(btn),
     ]
@@ -2884,7 +2884,7 @@ Average Score: `{manga['meanScore']}`
         )
     btn.append([InlineKeyboardButton("Profile", url=str(data["siteUrl"]))])
     return [
-        f'https://img.anili.st/user/{data["id"]}?a={time.time()}',
+        f'https://img.anili.st/user/{data["id"]}?a={time()}',
         stats,
         InlineKeyboardMarkup(btn),
     ]
@@ -2954,27 +2954,43 @@ async def get_scheduled(x: int = 9):
 
 #### chiaki part ####
 
+WATCH_CACHE = {}
+
+
+def _watch_query(token: str) -> str:
+    return WATCH_CACHE.get(token, "")
+
 
 def get_wols(x: str):
-    data = requests.get(f"https://chiaki.vercel.app/search2?query={x}").json()
-    ls = []
-    for i in data:
-        sls = [data[i], i]
-        ls.append(sls)
-    return ls
+    try:
+        response = requests.get(
+            "https://chiaki.vercel.app/search2", params={"query": x}, timeout=20
+        )
+        data = response.json()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("zara").warning("Watch-order search failed: %s", exc)
+        return []
+    if not isinstance(data, dict):
+        return []
+    return [[data[i], i] for i in data]
 
 
-def get_wo(x: int, page: int):
-    data = requests.get(f"https://chiaki.vercel.app/get2?group_id={x}").json()
-    msg = "Watch order for the given query is:\n\n"
-    out = []
-    for i in data:
-        out.append(f"{i['index']}. `{i['name']}`\n")
+def get_wo(x: int, page: int = 0):
+    try:
+        response = requests.get(
+            "https://chiaki.vercel.app/get2", params={"group_id": x}, timeout=25
+        )
+        data = response.json()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("zara").warning("Watch-order fetch failed: %s", exc)
+        return "", 0
+    if not isinstance(data, list):
+        return "", 0
+    out = [f"{item['index']}. `{item['name']}`\n" for item in data if item.get("name")]
     total = len(out)
-    for _ in range(50 * page):
-        out.pop(0)
-    out_ = "".join(out[:50])
-    return msg + out_, total
+    start = min(50 * max(page, 0), total)
+    body = "".join(out[start : start + 50])
+    return "Watch order for the given query is:\n\n" + body, total
 
 
 ####     END     ####
@@ -3104,11 +3120,7 @@ async def anime_cmd(client: Client, message: Message, mdata: dict):
         auser = mdata["from_user"]["id"]
     except KeyError:
         user = mdata["sender_chat"]["id"]
-        ufc = await gcc(user)
-        if ufc is not None:
-            auser = ufc
-        else:
-            auser = user
+        auser = user
     find_gc = await DC.find_one({"_id": gid})
     if find_gc is not None and "anime" in find_gc["cmd_list"].split():
         return
@@ -3137,7 +3149,7 @@ example: /anime Sword Art Online"""
         await asyncio.sleep(5)
         return await k.delete()
     buttons = get_btns("ANIME", result=result, user=user, auth=auth)
-    if await SFW_GRPS.find_one({"id": gid}) and result[2].pop() == "True":
+    if result[2].pop() == "True":
         await client.send_photo(
             gid,
             no_pic[random.randint(0, 4)],
@@ -3164,11 +3176,7 @@ async def manga_cmd(client: Client, message: Message, mdata: dict):
         auser = mdata["from_user"]["id"]
     except KeyError:
         user = mdata["sender_chat"]["id"]
-        ufc = await gcc(user)
-        if ufc is not None:
-            auser = ufc
-        else:
-            auser = user
+        auser = user
     find_gc = await DC.find_one({"_id": gid})
     if find_gc is not None and "manga" in find_gc["cmd_list"].split():
         return
@@ -3197,7 +3205,7 @@ example: /manga Sword Art Online"""
     buttons = get_btns(
         "MANGA", lsqry=qdb, lspage=1, user=user, result=result, auth=auth
     )
-    if await SFW_GRPS.find_one({"id": gid}) and result[2].pop() == "True":
+    if result[2].pop() == "True":
         buttons = get_btns(
             "MANGA",
             lsqry=qdb,
@@ -3234,11 +3242,7 @@ async def character_cmd(client: Client, message: Message, mdata: dict):
         auser = mdata["from_user"]["id"]
     except KeyError:
         user = mdata["sender_chat"]["id"]
-        ufc = await gcc(user)
-        if ufc is not None:
-            auser = ufc
-        else:
-            auser = user
+        auser = user
     find_gc = await DC.find_one({"_id": gid})
     if find_gc is not None and "character" in find_gc["cmd_list"].split():
         return
@@ -3283,11 +3287,7 @@ async def anilist_cmd(client: Client, message: Message, mdata: dict):
         auser = mdata["from_user"]["id"]
     except KeyError:
         user = mdata["sender_chat"]["id"]
-        ufc = await gcc(user)
-        if ufc is not None:
-            auser = ufc
-        else:
-            auser = user
+        auser = user
     find_gc = await DC.find_one({"_id": gid})
     if find_gc is not None and "anilist" in find_gc["cmd_list"].split():
         return
@@ -3314,7 +3314,7 @@ async def anilist_cmd(client: Client, message: Message, mdata: dict):
     buttons = get_btns(
         "ANIME", lsqry=qdb, lspage=1, result=result, user=user, auth=auth
     )
-    if await SFW_GRPS.find_one({"id": gid}) and result[2].pop() == "True":
+    if result[2].pop() == "True":
         buttons = get_btns(
             "ANIME",
             lsqry=qdb,
@@ -3360,7 +3360,7 @@ async def top_tags_cmd(client: Client, message: Message, mdata: dict):
         k = await message.reply_text(result[0])
         await asyncio.sleep(5)
         return await k.delete()
-    if await SFW_GRPS.find_one({"id": gid}) and str(result[0][1]) == "True":
+    if str(result[0][1]) == "True":
         return await message.reply_text("No nsfw stuff allowed in this group!!!")
     msg, buttons = result
     await client.send_message(
@@ -3394,11 +3394,7 @@ async def studio_cmd(client: Client, message: Message, mdata: dict):
         auser = mdata["from_user"]["id"]
     except KeyError:
         user = mdata["sender_chat"]["id"]
-        ufc = await gcc(user)
-        if ufc is not None:
-            auser = ufc
-        else:
-            auser = user
+        auser = user
     if await AUTH_USERS.find_one({"id": auser}):
         auth = True
     result = await get_studios(qdb, 1, user=auser, duser=user, auth=auth)
@@ -3438,11 +3434,7 @@ example: /airing Sword Art Online"""
         auser = mdata["from_user"]["id"]
     except KeyError:
         user = mdata["sender_chat"]["id"]
-        ufc = await gcc(user)
-        if ufc is not None:
-            auser = ufc
-        else:
-            auser = user
+        auser = user
     if await AUTH_USERS.find_one({"id": auser}):
         auth = True
     result = await get_airing(qdb, 1, auth=auth, user=auser)
@@ -3452,7 +3444,7 @@ example: /airing Sword Art Online"""
         return await k.delete()
     coverImg, out = result[0]
     btn = get_btns("AIRING", user=user, result=result, auth=auth, lsqry=qdb, lspage=1)
-    if await SFW_GRPS.find_one({"id": gid}) and result[2].pop() == "True":
+    if result[2].pop() == "True":
         btn = get_btns(
             "AIRING",
             user=user,
@@ -3479,7 +3471,7 @@ example: /airing Sword Art Online"""
 setting_text = """
 <b>This allows you to change group settings</b>
 
-NSFW toggle switches on filtering of 18+ marked content
+SFW filtering is always on: 18+ anime entries are never shown.
 
 Airing notifications notifies about airing of anime in recent
 
@@ -3514,9 +3506,6 @@ async def settings_cmd(client: Client, message: Message, mdata: dict):
         or type_ == ChatType.CHANNEL
         or user == cid
     ):
-        sfw = "NSFW: Allowed"
-        if await SFW_GRPS.find_one({"id": cid}):
-            sfw = "NSFW: Not Allowed"
         notif = "Airing notifications: OFF"
         if await AG.find_one({"_id": cid}):
             notif = "Airing notifications: ON"
@@ -3530,11 +3519,6 @@ async def settings_cmd(client: Client, message: Message, mdata: dict):
             text=setting_text,
             reply_markup=InlineKeyboardMarkup(
                 [
-                    [
-                        InlineKeyboardButton(
-                            text=sfw, callback_data=f"settogl_sfw_{cid}"
-                        )
-                    ],
                     [
                         InlineKeyboardButton(
                             text=notif, callback_data=f"settogl_notif_{cid}"
@@ -3603,7 +3587,7 @@ async def list_tags_genres_cmd(client, message: Message, mdata: dict):
         text.split()[0] and find_gc["cmd_list"].split()
     ):
         return
-    if await SFW_GRPS.find_one({"id": gid}) and "nsfw" in text:
+    if "nsfw" in text:
         return await message.reply_text("No nsfw allowed here!!!")
     msg = (
         (await get_all_tags(text))
@@ -3639,10 +3623,7 @@ async def page_btn(client: Client, cq: CallbackQuery, cdata: dict):
         except KeyError:
             return await cq.answer("Query Expired!!!\nCreate new one", show_alert=True)
     authbool = bool(1) if auth == "True" else bool(0)
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     if media in ["ANIME", "MANGA"]:
         result = await (get_anilist if media == "ANIME" else get_manga)(
             query,
@@ -3664,11 +3645,7 @@ async def page_btn(client: Client, cq: CallbackQuery, cdata: dict):
     button = get_btns(
         media, lsqry=query, lspage=int(page), result=result, user=user, auth=authbool
     )
-    if (
-        await SFW_GRPS.find_one({"id": gid})
-        and media != "CHARACTER"
-        and result[2].pop() == "True"
-    ):
+    if media != "CHARACTER" and result[2].pop() == "True":
         button = get_btns(
             media,
             lsqry=query,
@@ -3708,10 +3685,7 @@ async def studio_pg_btn(client: Client, cq: CallbackQuery, cdata: dict):
         STUDIO_DB[qry]
     except KeyError:
         return await cq.answer("Query Expired!!!\nCreate new one", show_alert=True)
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     result = await get_studios(qry, page=page, user=auser, duser=user, auth=authbool)
     if len(result) == 1:
         return await cq.answer("No more results available!!!", show_alert=True)
@@ -3724,10 +3698,7 @@ async def studio_pg_btn(client: Client, cq: CallbackQuery, cdata: dict):
 async def studio_ani_btn(client: Client, cq: CallbackQuery, cdata: dict):
     kek, page, id_, rp, qry, auth, user = cdata["data"].split("_")
     authbool = bool(1) if auth == "True" else bool(0)
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     result = await get_studio_animes(id_, page, qry, rp, auser, user, authbool)
     if len(result) == 1:
         return await cq.answer("No results available!!!", show_alert=True)
@@ -3742,10 +3713,7 @@ async def anime_btn(client: Client, cq: CallbackQuery, cdata: dict):
     query = cdata["data"].split("_")
     idm = query[1]
     user = int(query.pop())
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     authbool = bool(1) if query[2] == "True" else bool(0)
     vars_ = {"id": int(idm)}
     cid = cdata["message"]["chat"]["id"]
@@ -3790,10 +3758,9 @@ async def nsfw_toggle_btn(client: Client, cq: CallbackQuery):
         )
         return
     query = cq.data.split("_")
-    if await SFW_GRPS.find_one({"id": int(query[2])}):
-        sfw = "NSFW: Not Allowed"
-    else:
-        sfw = "NSFW: Allowed"
+    if query[1] == "sfw":
+        await cq.answer("NSFW content is always blocked.", show_alert=True)
+        return
     if await AG.find_one({"_id": int(query[2])}):
         notif = "Airing notifications: ON"
     else:
@@ -3806,13 +3773,6 @@ async def nsfw_toggle_btn(client: Client, cq: CallbackQuery):
         sp = "Subsplease Updates: ON"
     else:
         sp = "Subsplease Updates: OFF"
-    if query[1] == "sfw":
-        if await SFW_GRPS.find_one({"id": int(query[2])}):
-            await SFW_GRPS.find_one_and_delete({"id": int(query[2])})
-            sfw = "NSFW: Allowed"
-        else:
-            await SFW_GRPS.insert_one({"id": int(query[2])})
-            sfw = "NSFW: Not Allowed"
     if query[1] == "notif":
         if await AG.find_one({"_id": int(query[2])}):
             await AG.find_one_and_delete({"_id": int(query[2])})
@@ -3836,7 +3796,6 @@ async def nsfw_toggle_btn(client: Client, cq: CallbackQuery):
             sp = "Subsplease Updates: ON"
     btns = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton(text=sfw, callback_data=f"settogl_sfw_{query[2]}")],
             [
                 InlineKeyboardButton(
                     text=notif, callback_data=f"settogl_notif_{query[2]}"
@@ -3868,10 +3827,7 @@ async def flex_btn(client: Client, cq: CallbackQuery, cdata: dict):
     await cq.answer()
     query = cdata["data"].split("_")[1]
     user = cdata["data"].split("_").pop()
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     result = await get_user_activity(int(query), user=int(auser), duser=int(user))
     pic, msg, btns = result
     try:
@@ -3912,7 +3868,7 @@ async def list_favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
     try:
         await cq.edit_message_media(
             InputMediaPhoto(
-                f"https://img.anili.st/user/{q[1]}?a={time.time()}",
+                f"https://img.anili.st/user/{q[1]}?a={time()}",
                 caption="Choose one of the below options",
             ),
             reply_markup=InlineKeyboardMarkup(btn),
@@ -3920,7 +3876,7 @@ async def list_favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
     except (WebpageMediaEmpty, WebpageCurlFailed):
         await clog(
             "Curse",
-            f"https://img.anili.st/user/{q[1]}?a={time.time()}",
+            f"https://img.anili.st/user/{q[1]}?a={time()}",
             "LINK",
             msg=cq,
         )
@@ -3935,10 +3891,7 @@ async def list_favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
 async def favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
     await cq.answer()
     q = cdata["data"].split("_")
-    if "-100" in str(q[5]):
-        auser = await gcc(q[5])
-    else:
-        auser = q[5]
+    auser = q[5]
     pic, msg, btns = await get_user_favourites(
         q[2], int(auser), q[1], q[3], q[4], duser=int(q[5])
     )
@@ -3958,10 +3911,7 @@ async def favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
 async def get_user_back_btn(client: Client, cq: CallbackQuery, cdata: dict):
     await cq.answer()
     query = cdata["data"].split("_")[1]
-    if "-100" in str(query):
-        auser = await gcc(query)
-    else:
-        auser = query
+    auser = query
     result = await get_user(None, "flex", user=int(auser), display_user=query)
     pic, msg, btns = result
     try:
@@ -4001,10 +3951,7 @@ async def toggle_favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
             return await cq.answer("Query Expired!!!\nCreate new one", show_alert=True)
     idm = int(query[2])
     user = int(query.pop())
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     gid = cdata["message"]["chat"]["id"]
     rslt = await toggle_favourites(id_=idm, media=query[1], user=auser)
     if rslt == "ok":
@@ -4164,10 +4111,7 @@ async def update_anilist_btn(client: Client, cq: CallbackQuery, cdata: dict):
                 )
     idm = int(query[3])
     user = int(query.pop())
-    if "-100" in str(user):
-        auser = await gcc(user)
-    else:
-        auser = user
+    auser = user
     gid = cdata["message"]["chat"]["id"]
     eid = None
     if query[0] != "lsas":
@@ -4643,7 +4587,7 @@ async def auto_unpin(client: Client, cq: CallbackQuery):
             unpin = int(qry)
             setting = {"unpin": 0}
         else:
-            now = round(time.time(), -2)
+            now = round(time(), -2)
             unpin = int(qry)
             setting = {"unpin": int(qry), "next_unpin": int(qry) + int(now)}
     if setting:
@@ -4870,14 +4814,19 @@ async def get_watch_order(client: Client, message: Message, mdata: dict):
     data = get_wols(x[1])
     msg = f"Found related animes for the query {x[1]}"
     buttons = []
-    if data == []:
-        await client.send_message(gid, "No results found!!!")
+    if not data:
+        await client.send_message(
+            gid,
+            "No results found. The watch-order provider may be unavailable right now.",
+        )
         return
+    token = rand_key()
+    WATCH_CACHE[token] = x[1]
     for i in data:
         buttons.append(
             [
                 InlineKeyboardButton(
-                    str(i[1]), callback_data=f"watch_{i[0]}_{x[1]}_0_{user}"
+                    str(i[1]), callback_data=f"watch_{i[0]}_{token}_0_{user}"
                 )
             ]
         )
@@ -4887,28 +4836,32 @@ async def get_watch_order(client: Client, message: Message, mdata: dict):
 @app.on_callback_query(filters.regex(pattern=r"watch_(.*)"))
 @check_user
 async def watch_(client: app, cq: CallbackQuery, cdata: dict):
-    kek, id_, qry, req, user = cdata["data"].split("_")
+    kek, id_, token, req, user = cdata["data"].split("_")
+    qry = _watch_query(token)
     msg, total = get_wo(int(id_), int(req))
-    totalpg, lol = divmod(total, 50)
+    if not total:
+        return await cq.edit_message_text(
+            "Watch-order data is unavailable right now. Please try again later."
+        )
+    totalpg = max(0, (total - 1) // 50)
+    page = int(req)
     button = []
-    if lol != 0:
-        totalpg + 1
     if total > 50:
-        if int(req) == 0:
+        if page == 0:
             button.append(
                 [
                     InlineKeyboardButton(
                         text="NEXT",
-                        callback_data=f"{kek}_{id_}_{qry}_{int(req)+1}_{user}",
+                        callback_data=f"{kek}_{id_}_{token}_{page+1}_{user}",
                     )
                 ]
             )
-        elif int(req) == totalpg:
+        elif page >= totalpg:
             button.append(
                 [
                     InlineKeyboardButton(
                         text="PREV",
-                        callback_data=f"{kek}_{id_}_{qry}_{int(req)-1}_{user}",
+                        callback_data=f"{kek}_{id_}_{token}_{page-1}_{user}",
                     )
                 ]
             )
@@ -4917,33 +4870,33 @@ async def watch_(client: app, cq: CallbackQuery, cdata: dict):
                 [
                     InlineKeyboardButton(
                         text="PREV",
-                        callback_data=f"{kek}_{id_}_{qry}_{int(req)-1}_{user}",
+                        callback_data=f"{kek}_{id_}_{token}_{page-1}_{user}",
                     ),
                     InlineKeyboardButton(
                         text="NEXT",
-                        callback_data=f"{kek}_{id_}_{qry}_{int(req)+1}_{user}",
+                        callback_data=f"{kek}_{id_}_{token}_{page+1}_{user}",
                     ),
                 ]
             )
-    button.append([InlineKeyboardButton("Back", callback_data=f"wol_{qry}_{user}")])
+    button.append([InlineKeyboardButton("Back", callback_data=f"wol_{token}_{user}")])
     await cq.edit_message_text(msg, reply_markup=InlineKeyboardMarkup(button))
 
 
 @app.on_callback_query(filters.regex(pattern=r"wol_(.*)"))
 @check_user
 async def wls(client: app, cq: CallbackQuery, cdata: dict):
-    kek, qry, user = cdata["data"].split("_")
+    kek, token, user = cdata["data"].split("_")
+    qry = _watch_query(token)
     data = get_wols(qry)
-    msg = f"Found related animes for the query {qry}"
-    buttons = []
-    for i in data:
-        buttons.append(
-            [
-                InlineKeyboardButton(
-                    str(i[1]), callback_data=f"watch_{i[0]}_{qry}_0_{user}"
-                )
-            ]
+    if not data:
+        return await cq.edit_message_text(
+            "No results found. The watch-order provider may be unavailable right now."
         )
+    msg = f"Found related animes for the query {qry}"
+    buttons = [
+        [InlineKeyboardButton(str(i[1]), callback_data=f"watch_{i[0]}_{token}_0_{user}")]
+        for i in data
+    ]
     await cq.edit_message_text(msg, reply_markup=InlineKeyboardMarkup(buttons))
 
 
@@ -5019,13 +4972,6 @@ async def filler_btn(client: app, cq: CallbackQuery, cdata: dict):
         msg += "\n\n**Anime Canon episodes:**\n"
         msg += str(result.get("ac_ep"))
     await cq.edit_message_text(msg)
-
-
-@app.on_message(
-    filters.command(["fillers", f"fillers{BOT_USERNAME}"], prefixes=COMMAND_HANDLER)
-)
-async def fillers_cmd(client: app, message: Message):
-    await fillers_cmd(client, message)
 
 
 @app.on_message(filters.command("animequotes"))

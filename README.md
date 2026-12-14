@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.10-blue)](https://www.python.org/)
 [![Pyrogram](https://img.shields.io/badge/telegram-pyrogram-green)](https://pyrogram.org/)
-[![Railway](https://img.shields.io/badge/deploy-railway-purple)](https://railway.app/)
+[![Render](https://img.shields.io/badge/deploy-render-46E3B7)](https://render.com/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)](https://www.gnu.org/licenses/gpl-3.0.en.html)
 
 `Zara` is a Telegram group-management bot built with Python and Pyrogram. It includes moderation tools, notes, filters, warnings, admin utilities, anime helpers, AI chat support, and a clean video-based start menu.
@@ -11,9 +11,9 @@
 
 - Group moderation: bans, mutes, warnings, locks, reports, approvals, blacklist, rules, and admin tools.
 - Community tools: notes, filters, birthday messages, welcome helpers, AFK, tagging, and utility commands.
-- AI features: Gemini-powered chatbot support through `google-genai`.
-- Media experience: video start screen with direct buttons for Add to group, Help, Support, and Channel.
-- Deployment-ready: Dockerfile, Railway config, and a Render-friendly health endpoint are included.
+- AI features: human-like chatbot with Groq, xAI, OpenAI, or OpenRouter, plus safe local fallbacks.
+- Media experience: local start image with a video fallback, coloured inline buttons, and safe SFW media search.
+- Deployment-ready: Dockerfile, Render blueprint, and a health endpoint are included.
 - Telegram-channel storage: group settings, notes, warnings, disabled commands, and bot state are saved as a gzipped snapshot in a private channel. No MongoDB server is required.
 
 ## Start Menu
@@ -26,25 +26,27 @@ Help
 Support | Channel
 ```
 
-Telegram controls inline-button colors and URL arrows in the app UI. The bot controls the button text, layout, callback actions, and direct links.
+The bot controls the button text, layout, callback actions, and direct links. Buttons use Telegram Bot API colours (primary, success, danger) through the raw HTTPS helper, because the MTProto client does not expose Bot API 9.4 button styles.
 
-## Deploy On Railway
+## Deploy On Render
 
 1. Fork or clone this repository.
-2. Create a Railway project from the GitHub repo.
-3. Railway will use the included `Dockerfile` and `railway.json`.
+2. Create a Render Blueprint or Web Service from the GitHub repo.
+3. Render uses `render_app.py` and the included `Dockerfile`.
 4. Add the required environment variables.
-5. Deploy the worker service.
+5. Deploy the service.
 
-Railway start command:
+Render start command:
 
 ```bash
-python -m Curse
+python render_app.py
 ```
+
+The same code also runs directly with `python -m Curse` (Docker, VPS, local).
 
 ## Required Variables
 
-Set these in Railway before starting the bot:
+Set these in Render before starting the bot:
 
 ```env
 ENV=ANYTHING
@@ -85,16 +87,33 @@ WORKERS=8
 AI and extras:
 
 ```env
-GENIUS_API=
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
+XAI_API_KEY=
+XAI_BASE_URL=https://api.groq.com/openai/v1
+XAI_MODEL=openai/gpt-oss-120b
+OPENAI_API_KEY=
+OPENROUTER_API_KEY=
 CHATBOT_DB_URI=
 CHATBOT_DB_NAME=zara
 BDB_URI=tgdb
+GENIUS_API=
 RMBG_API=
+QUOTLY_API_URL=https://quote.yuri.ly/generate.png
+UPSCALE_API_URL=
+UPSCALE_API_KEY=
+NSFW_API_URL=
+NSFW_API_KEY=
+SIGHTENGINE_API_USER=
+SIGHTENGINE_API_SECRET=
+HF_TOKEN=
 ```
 
 For lyrics, only `GENIUS_API` is used. Genius Client ID and Client Secret are not needed.
+
+- The chatbot works with any one of `XAI_API_KEY`, `OPENAI_API_KEY`, or `OPENROUTER_API_KEY`.
+- `/rmbg` needs an `RMBG_API` key from remove.bg.
+- Anti-NSFW image scanning stays a safe no-op until one of `NSFW_API_URL`, Sightengine, or `HF_TOKEN` is configured.
+- `/upscale` falls back to a local 2x sharp resize when no `UPSCALE_API_URL` is set.
+- `/quote` uses the public `quote.yuri.ly` instance by default; override it with `QUOTLY_API_URL`.
 
 ## Local Run
 
@@ -128,7 +147,7 @@ Make sure the bot is an administrator in the channel set by `MESSAGE_DUMP` / `TG
 
 `Telegram login failed`
 
-Check `BOT_TOKEN`, `API_ID`, and `API_HASH` in Railway. Redeploy after editing variables.
+Check `BOT_TOKEN`, `API_ID`, and `API_HASH` in Render. Redeploy after editing variables.
 
 `Lyrics command does not work`
 

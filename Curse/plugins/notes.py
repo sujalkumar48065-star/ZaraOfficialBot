@@ -445,7 +445,7 @@ Only admins can save and deletenotes, anyone can get them.**
     Clears all notes in the chat!
     **NOTE:** Can only be used by owner of chat!
 
- /saved or /notes
+ /notes
     Get all your notes, if too much notes, please use this in your saved message instead!
 
  /privatenotes `<on/yes/no/off>`: Whether to turn private rules on or off, prevents spam in chat when people use notes command.

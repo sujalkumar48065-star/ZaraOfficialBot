@@ -102,7 +102,7 @@ async def adminlist_show(_, m: Message):
     return
 
 
-@app.on_message(filters.command(["zombies", "kick the fools"], C_HANDLER) & admin_filter)
+@app.on_message(filters.command("zombies", C_HANDLER) & admin_filter)
 async def zombie_clean(c: app, m: Message):
     zombie = 0
     wait = await m.reply_text("Searching ... and banning ...")

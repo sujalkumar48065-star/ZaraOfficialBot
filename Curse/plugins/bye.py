@@ -16,7 +16,7 @@ async def _left_mem(client, message):
     last_name = user.last_name or ""
     user_link = f"[{first_name} {last_name}](tg://user?id={user_id})"
 
-    video_url = "https://envs.sh/Lwt.mp4"
+    video_url = "https://graph.org/file/8e4d7e3213ab240f9df0b.mp4"
 
     text = f"Good bye {user_link}"
 

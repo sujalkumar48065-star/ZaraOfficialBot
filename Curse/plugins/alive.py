@@ -68,3 +68,12 @@ async def golden_alive(_, m: Message):
 """,
         reply_markup=InlineKeyboardMarkup(alive_buttons()),
     )
+
+
+__PLUGIN__ = "Alive"
+__HELP__ = """
+**Alive / Uptime**
+
+• `/alive` — show Zara's status card with uptime, Python, and Pyrogram versions
+• `/zinda`, `/zinda_ho` — same as /alive
+"""

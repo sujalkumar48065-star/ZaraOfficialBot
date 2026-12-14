@@ -1,115 +1,162 @@
-import asyncio
 import os
 import uuid
+from urllib.parse import quote
 
 import httpx
-from pyrogram.enums import MessageMediaType
-from pyrogram.types import (
-    Message,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup
-    )
 from pyrogram import Client, filters
+from pyrogram.enums import MessageMediaType
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-# Replace "YourRobot" with your module name.
+from Curse import LOGGER, PREFIX_HANDLER
 from Curse.bot_class import app as pbot
 
-ENDPOINT = "https://sasta-api.vercel.app/googleImageSearch"
-httpx_client = httpx.AsyncClient(timeout=60)
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
 
-COMMANDS = [
-    "reverse",
-    "grs",
-    "gis",
-    "pp",
-    "p",
-    ]
+COMMANDS = ["reverse", "grs", "gis", "pp", "p", "sauce"]
 
-class STRINGS:
-    REPLY_TO_MEDIA = "ℹ Pʟᴇᴀsᴇ ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴛʜᴀᴛ ᴄᴏɴᴛᴀɪɴs ᴏɴᴇ ᴏғ ᴛʜᴇ sᴜᴘᴘᴏʀᴛᴇᴅ ᴍᴇᴅɪᴀ ᴛʏᴘᴇs, sᴜᴄʜ ᴀs ᴀ ᴘʜᴏᴛᴏ, sᴛɪᴄᴋᴇʀ, ᴏʀ ɪᴍᴀɢᴇ ғɪʟᴇ."
-    UNSUPPORTED_MEDIA_TYPE = " <b>Uɴsᴜᴘᴘᴏʀᴛᴇᴅ ᴍᴇᴅɪᴀ ᴛʏᴘᴇ!</b>\nℹ Pʟᴇᴀsᴇ ʀᴇᴘʟʏ ᴡɪᴛʜ ᴀ sᴜᴘᴘᴏʀᴛᴇᴅ ᴍᴇᴅɪᴀ ᴛʏᴘᴇ: ɪᴍᴀɢᴇ, sᴛɪᴄᴋᴇʀ, ᴏʀ ɪᴍᴀɢᴇ Fɪʟᴇ."
 
-    REQUESTING_API_SERVER = ""
+async def _catbox_upload(path: str) -> str | None:
+    """Upload a local image and return a public URL."""
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            with open(path, "rb") as handle:
+                response = await client.post(
+                    "https://catbox.moe/user/api.php",
+                    data={"reqtype": "fileupload"},
+                    files={"fileToUpload": handle},
+                )
+        if response.status_code == 200:
+            url = response.text.strip()
+            if url.startswith("http"):
+                return url
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Catbox upload failed: %s", exc)
+    return None
 
-    DOWNLOADING_MEDIA = ""
-    UPLOADING_TO_API_SERVER = ""
-    PARSING_RESULT = ""
 
-    EXCEPTION_OCCURRED = " <b>Exception occurred!</b>\n\n<b>Exception:</b> {}"
+async def _mirror_upload(path: str) -> str | None:
+    """Secondary host when catbox is unavailable."""
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            with open(path, "rb") as handle:
+                response = await client.post("https://envs.sh", files={"file": handle})
+        if response.status_code == 200:
+            url = response.text.strip()
+            if url.startswith("http"):
+                return url
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Mirror upload failed: %s", exc)
+    return None
 
-    RESULT = """
-<b>Qᴜᴇʀʏ:</b> {query}
-<b>Gᴏᴏɢʟᴇ Pᴀɢᴇ:</b> <a href="{search_url}">Link</a>
-    """
-    OPEN_SEARCH_PAGE = "Gᴏᴏɢʟᴇ"
 
-@pbot.on_message(filters.command(["p", "pp", "reverse", "sauce", "grs"]), group=9999)
+async def _lens_link(image_url: str) -> str | None:
+    try:
+        async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
+            response = await client.get(
+                "https://lens.google.com/v3/upload",
+                params={"url": image_url},
+                headers={"User-Agent": UA},
+            )
+        if response.status_code in (301, 302, 303, 307, 308):
+            return response.headers.get("location")
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Google Lens lookup failed: %s", exc)
+    return None
+
+
+def _yandex_link(image_url: str) -> str:
+    return (
+        "https://yandex.com/images/search?rpt=imageview&url="
+        + quote(image_url, safe="")
+    )
+
+
+@pbot.on_message(filters.command(COMMANDS, PREFIX_HANDLER), group=9999)
 async def on_google_lens_search(client: Client, message: Message) -> None:
-    if len(message.command) > 1:
-        image_url = message.command[1]
-        params = {
-            "image_url": image_url
-        }
-        status_msg = await message.reply(STRINGS.REQUESTING_API_SERVER)
-        start_time = asyncio.get_event_loop().time()
-        response = await httpx_client.get(ENDPOINT, params=params)
+    status = await message.reply("Preparing your reverse image search...")
+    image_url = None
+    local_path = None
 
-    elif (reply := message.reply_to_message):
-        if reply.media not in (MessageMediaType.PHOTO, MessageMediaType.STICKER, MessageMediaType.DOCUMENT):
-            await message.reply(STRINGS.UNSUPPORTED_MEDIA_TYPE)
-            return
+    try:
+        if len(message.command) > 1 and message.command[1].startswith("http"):
+            image_url = message.command[1]
+        else:
+            reply = message.reply_to_message
+            if not reply or reply.media not in (
+                MessageMediaType.PHOTO,
+                MessageMediaType.STICKER,
+                MessageMediaType.DOCUMENT,
+            ):
+                return await status.edit(
+                    "Reply to a photo, sticker, or image file, or pass an image URL."
+                )
+            if reply.document and not (reply.document.mime_type or "").startswith("image/"):
+                return await status.edit("That file isn't an image.")
 
-        status_msg = await message.reply(STRINGS.DOWNLOADING_MEDIA)
-        file_path = f"temp/{uuid.uuid4()}"
-        try:
-            await reply.download(file_path)
-        except Exception as exc:
-            text = STRINGS.EXCEPTION_OCCURRED.format(exc)
-            await message.reply(text)
-
+            local_path = f"temp/reverse_{uuid.uuid4().hex}"
+            os.makedirs("temp", exist_ok=True)
             try:
-                os.remove(file_path)
-            except FileNotFoundError:
-                pass
-            return
+                local_path = await client.download_media(reply, file_name=local_path)
+            except Exception as exc:  # noqa: BLE001
+                LOGGER.warning("Reverse image download failed: %s", exc)
+                return await status.edit("I couldn't download that image.")
 
-        with open(file_path, "rb") as image_file:
-            start_time = asyncio.get_event_loop().time()
-            files = {"file": image_file}
-            await status_msg.edit(STRINGS.UPLOADING_TO_API_SERVER)
-            response = await httpx_client.post(ENDPOINT, files=files)
+            await status.edit("Uploading the image for visual search...")
+            image_url = await _catbox_upload(local_path) or await _mirror_upload(local_path)
+            if not image_url:
+                return await status.edit(
+                    "The image hosting services are unavailable right now. "
+                    "Please try again in a minute."
+                )
 
-        try:
-            os.remove(file_path)
-        except FileNotFoundError:
-            pass
+        await status.edit("Searching visually...")
+        lens_url = await _lens_link(image_url)
+        yandex_url = _yandex_link(image_url)
 
-    if response.status_code == 404:
-        text = STRINGS.EXCEPTION_OCCURRED.format(response.json()["error"])
-        await message.reply(text)
-        await status_msg.delete()
-        return
-    elif response.status_code != 200:
-        text = STRINGS.EXCEPTION_OCCURRED.format(response.text)
-        await message.reply(text)
-        await status_msg.delete()
-        return
+        buttons = []
+        if lens_url:
+            buttons.append([InlineKeyboardButton("Google Lens results", url=lens_url)])
+        buttons.append([InlineKeyboardButton("Yandex image results", url=yandex_url)])
+        buttons.append([InlineKeyboardButton("Open the image", url=image_url)])
 
-    await status_msg.edit(STRINGS.PARSING_RESULT)
-    response_json = response.json()
-    query = response_json["query"]
-    search_url = response_json["search_url"]
-
-    end_time = asyncio.get_event_loop().time() - start_time
-    time_taken = "{:.2f}".format(end_time)
-
-    text = STRINGS.RESULT.format(
-        query=f"<code>{query}</code>" if query else "<i>Name not found</i>",
-        search_url=search_url,
-        time_taken=time_taken
+        caption = (
+            "**Reverse image search ready**\n\n"
+            "Tap a button below to see visually similar images and sources."
         )
-    buttons = [
-        [InlineKeyboardButton(STRINGS.OPEN_SEARCH_PAGE, url=search_url)]
-        ]
-    await message.reply(text, disable_web_page_preview=True, reply_markup=InlineKeyboardMarkup(buttons))
-    await status_msg.delete()
+        try:
+            await message.reply_photo(
+                photo=image_url,
+                caption=caption,
+                reply_markup=InlineKeyboardMarkup(buttons),
+            )
+            await status.delete()
+        except Exception:  # noqa: BLE001
+            await status.edit(
+                caption,
+                reply_markup=InlineKeyboardMarkup(buttons),
+                disable_web_page_preview=True,
+            )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("Reverse image search failed: %s", exc)
+        await status.edit("Reverse image search failed. Please try again later.")
+    finally:
+        if local_path and os.path.exists(local_path):
+            try:
+                os.remove(local_path)
+            except OSError:
+                pass
+
+
+__PLUGIN__ = "Reverse Search"
+__HELP__ = """
+**Reverse Image Search**
+
+• `/reverse` — reply to an image (or give an image URL)
+• `/p`, `/pp`, `/grs`, `/sauce`, `/gis` — same command
+
+Zara uploads the image, then gives you Google Lens and Yandex visual-search
+buttons. Works with photos, stickers, and image files.
+"""

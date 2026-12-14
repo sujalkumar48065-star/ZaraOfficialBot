@@ -49,5 +49,4 @@ rich
 gtts
 openai==0.28.0
 https://github.com/KurimuzonAkuma/pyrogram/archive/v2.1.23.zip
-googletrans
 google-genai

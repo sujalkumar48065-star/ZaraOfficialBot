@@ -165,3 +165,17 @@ async def weebify(_, m: Message):
     LOGGER.info(f"{m.from_user.id} weebified '{args}' in {m.chat.id}")
     return
 
+
+__PLUGIN__ = "Fun Pack"
+__HELP__ = """
+**Fun Pack**
+
+• `/shout <text>` — SHOUT your message
+• `/runs` — reply to a message to make it run away
+• `/roll <dice>` — roll dice (default 6)
+• `/toss` — flip a coin
+• `/insult` — reply to someone for a playful roast
+• `/decide <question>` — let Zara decide
+• `/yes`, `/no` — random yes/no answers
+• `/shrug`, `/bluetext`, `/react`, `/weebify` — small text reactions
+"""

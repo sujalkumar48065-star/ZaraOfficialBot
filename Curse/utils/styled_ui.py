@@ -19,8 +19,16 @@ STYLES = ("primary", "success", "danger")
 
 
 def _style_for(button) -> str:
-    key = (button.callback_data or button.url or button.text or "").encode()
-    return STYLES[hashlib.md5(key).digest()[0] % len(STYLES)]
+    """Semantic colours: danger for closing, primary for paging, success otherwise."""
+    label = (button.text or "").strip().lower()
+    data = (button.callback_data or "").lower()
+    if any(word in label for word in ("back", "close", "cancel", "delete", "stop")) or any(
+        word in data for word in ("close", "back", "cancel", "delete")
+    ):
+        return "danger"
+    if any(word in label for word in ("next", "prev", "more", "page")):
+        return "primary"
+    return "success"
 
 
 def rows_to_json(rows) -> list[list[dict]]:

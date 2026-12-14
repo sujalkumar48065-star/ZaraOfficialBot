@@ -7,6 +7,7 @@ from Curse.bot_class import app
 from Curse.database.approve_db import Approve
 from Curse.database.blacklist_db import Blacklist
 from Curse.database.chats_db import Chats
+from Curse.database.disable_db import Disabling
 from Curse.database.filters_db import Filters
 from Curse.database.greetings_db import Greetings
 from Curse.database.notes_db import Notes, NotesSettings
@@ -86,7 +87,6 @@ async def migrate_chat(m: Message, new_chat: int) -> None:
     notedb = Notes()
     gdb = Greetings(m.chat.id)
     ruledb = Rules(m.chat.id)
-    userdb = Users(m.chat.id)
     chatdb = Chats(m.chat.id)
     bldb = Blacklist(m.chat.id)
     Curserovedb = Approve(m.chat.id)
@@ -97,7 +97,6 @@ async def migrate_chat(m: Message, new_chat: int) -> None:
     disabl = Disabling(m.chat.id)
     gdb.migrate_chat(new_chat)
     chatdb.migrate_chat(new_chat)
-    userdb.migrate_chat(new_chat)
     ruledb.migrate_chat(new_chat)
     bldb.migrate_chat(new_chat)
     notedb.migrate_chat(m.chat.id, new_chat)
@@ -106,4 +105,5 @@ async def migrate_chat(m: Message, new_chat: int) -> None:
     notes_settings.migrate_chat(m.chat.id, new_chat)
     pins_db.migrate_chat(new_chat)
     fldb.migrate_chat(m.chat.id, new_chat)
+    disabl.migrate_chat(new_chat)
     LOGGER.info(f"Successfully migrated from {m.chat.id} to {new_chat}!")

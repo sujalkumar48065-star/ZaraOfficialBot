@@ -94,3 +94,13 @@ async def botstaff(_, m: Message):
     text = "\n\n".join(sections)
     await m.reply_text(text, parse_mode=enums.ParseMode.HTML)
     LOGGER.info(f"Staff list invoked by {m.from_user.id if m.from_user else 'anon'}")
+
+
+__PLUGIN__ = "Bot Admins"
+__HELP__ = """
+**Bot Admins**
+
+• `/botadmins` — privately list the support staff who maintain Zara
+
+Only support staff can run this command.
+"""

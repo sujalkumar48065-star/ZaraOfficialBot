@@ -1,168 +1,174 @@
-# CREATED BY: https://t.me/O_oKarma
-# API CREDITS: @Qewertyy
-# PROVIDED BY: https://github.com/Team-ProjectCodeX
+"""Keyless text-to-image generation.
 
+The original provider (``lexica.qewertyy.dev``) is offline.  Zara keeps the
+same command names and uses GrexLabs' keyless image API first, with
+Pollinations as a fallback.  Prompts are checked against the SFW blocklist
+before anything is generated.
+"""
 
-import asyncio
+from __future__ import annotations
 
-from httpx import AsyncClient as AsyncHttpxClient
-from pyrogram import filters, Client
+import random
+from io import BytesIO
+from urllib.parse import quote
 
+import httpx
+from pyrogram import filters
+
+from Curse import LOGGER
 from Curse.bot_class import app
+from Curse.utils.safe_categories import contains_adult_terms
 
-BASE_URL = "https://lexica.qewertyy.dev"
-SESSION_HEADERS = {"Host": "lexica.qewertyy.dev"}
+MODEL_STYLES = {
+    "meinamix": "anime style",
+    "darksushi": "dark anime style",
+    "darksushimix": "dark mixed anime style",
+    "anylora": "anime illustration",
+    "anything": "detailed anime illustration",
+    "cetusmix": "vibrant anime art",
+    "absolute": "high quality anime art",
+    "darkv2": "dark fantasy anime",
+    "creative": "creative digital art",
+}
 
 
-class AsyncClient:
-    def __init__(self):
-        self.url = BASE_URL
-        self.session = AsyncHttpxClient(
-            http2=True,
-            headers=SESSION_HEADERS,
-        )
+async def generate_image_handler(client, message, command: str):
+    parts = message.text.split(None, 1)
+    if len(parts) < 2 or not parts[1].strip():
+        return await message.reply("Please provide a prompt to draw.")
+    prompt = parts[1].strip()
+    if len(prompt) > 400:
+        return await message.reply("That prompt is too long. Keep it under 400 characters.")
+    if contains_adult_terms(prompt):
+        return await message.reply("That prompt isn't allowed here. Please keep it safe for work.")
 
-    async def generate(self, model_id, prompt, negative_prompt):
-        data = {
-            "model_id": model_id,
-            "prompt": prompt,
-            "negative_prompt": negative_prompt if negative_prompt else "",
-            "num_images": 1,
-        }
+    style = MODEL_STYLES.get(command, "digital art")
+    full_prompt = f"{prompt}, {style}"
+    status = await message.reply("Drawing your image...")
+
+    async def _download(url: str) -> tuple[bytes, str] | None:
         try:
-            resp = await self.session.post(f"{self.url}/models/inference", data=data)
-            return resp.json()
-        except Exception as e:
-            print(f"Request failed: {str(e)}")
+            async with httpx.AsyncClient(timeout=150, follow_redirects=True) as http:
+                response = await http.get(url)
+            content_type = response.headers.get("content-type", "")
+            if (
+                response.status_code == 200
+                and content_type.startswith("image/")
+                and len(response.content) > 1000
+            ):
+                return response.content, content_type
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.warning("Generated image download failed: %s", exc)
+        return None
 
-    async def get_images(self, task_id, request_id):
-        data = {"task_id": task_id, "request_id": request_id}
-        try:
-            resp = await self.session.post(
-                f"{self.url}/models/inference/task", data=data
+    result = None
+    try:
+        async with httpx.AsyncClient(timeout=180) as http:
+            response = await http.post(
+                "https://grexlabs.in/api/v1/images/generations",
+                json={
+                    "prompt": full_prompt,
+                    "n": 1,
+                    "size": "768x768",
+                    "response_format": "url",
+                },
             )
-            return resp.json()
-        except Exception as e:
-            print(f"Request failed: {str(e)}")
+        if response.status_code == 200:
+            data = response.json()
+            image_url = (data.get("data") or [{}])[0].get("url")
+            if image_url:
+                result = await _download(image_url)
+        if result is None:
+            LOGGER.warning("GrexLabs image generation returned HTTP %s", response.status_code)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("GrexLabs image generation failed: %s", exc)
 
+    if result is None:
+        fallback_url = (
+            "https://image.pollinations.ai/prompt/"
+            + quote(full_prompt, safe="")
+            + "?width=768&height=768&nologo=true&model=flux&seed="
+            + str(random.randint(1, 10_000_000))
+        )
+        result = await _download(fallback_url)
 
-async def generate_image_handler(client, message, model_id):
-    command_parts = message.text.split(" ", 1)
-    if len(command_parts) < 2:
-        await message.reply("Please provide a prompt.")
-        return
+    if result is None:
+        return await status.edit("The image service is busy right now. Please try again.")
 
-    prompt = command_parts[1]
-    negative_prompt = ""
-
-    # Send the initial "Generating your image, wait sometime" message
-    reply_message = await message.reply("Generating your image, please wait...")
-
-    client = AsyncClient()
-    response = await client.generate(model_id, prompt, negative_prompt)
-    task_id = response["task_id"]
-    request_id = response["request_id"]
-
-    while True:
-        generated_images = await client.get_images(task_id, request_id)
-
-        if "img_urls" in generated_images:
-            for img_url in generated_images["img_urls"]:
-                # Delete the initial reply message
-                await reply_message.delete()
-
-                # Send the generated image
-                await message.reply_photo(img_url)
-            break  # Exit the loop when images are available
-        else:
-            # Wait for a few seconds before checking again
-            await asyncio.sleep(5)
-
-        # Optionally, you can add a timeout to avoid an infinite loop
-        timeout_seconds = 200  # 10 minutes (adjust as needed)
-        if timeout_seconds <= 0:
-            await reply_message.edit("Image generation timed out.")
-            break
-
-        timeout_seconds -= 5  # Decrement timeout by 5 seconds
+    content, content_type = result
+    buffer = BytesIO(content)
+    buffer.name = "zara_generated.webp" if "webp" in content_type else "zara_generated.jpg"
+    try:
+        await message.reply_photo(
+            photo=buffer,
+            caption=f"**{command}** \u00b7 {prompt[:200]}",
+        )
+        await status.delete()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("Image generation failed: %s", exc)
+        await status.edit("I couldn't draw that image. Please try again later.")
 
 
 @app.on_message(filters.command("meinamix", prefixes="/"), group=701)
 async def meinamix_handler(client, message):
-    await generate_image_handler(client, message, model_id=2)
+    await generate_image_handler(client, message, "meinamix")
 
 
 @app.on_message(filters.command("darksushi", prefixes="/"), group=702)
 async def darksushi_handler(client, message):
-    await generate_image_handler(client, message, model_id=7)
-
-
-@app.on_message(filters.command("meinahentai", prefixes="/"), group=703)
-async def meinahentai_handler(client, message):
-    await generate_image_handler(client, message, model_id=8)
+    await generate_image_handler(client, message, "darksushi")
 
 
 @app.on_message(filters.command("darksushimix", prefixes="/"), group=704)
 async def darksushimix_handler(client, message):
-    await generate_image_handler(client, message, model_id=9)
+    await generate_image_handler(client, message, "darksushimix")
 
 
 @app.on_message(filters.command("anylora", prefixes="/"), group=705)
 async def anylora_handler(client, message):
-    await generate_image_handler(client, message, model_id=3)
+    await generate_image_handler(client, message, "anylora")
 
 
 @app.on_message(filters.command("anything", prefixes="/"), group=706)
 async def anything_handler(client, message):
-    await generate_image_handler(client, message, model_id=4)
+    await generate_image_handler(client, message, "anything")
 
 
 @app.on_message(filters.command("cetusmix", prefixes="/"), group=707)
 async def cetusmix_handler(client, message):
-    await generate_image_handler(client, message, model_id=10)
+    await generate_image_handler(client, message, "cetusmix")
 
 
 @app.on_message(filters.command("absolute", prefixes="/"), group=708)
 async def absolute_handler(client, message):
-    await generate_image_handler(client, message, model_id=13)
+    await generate_image_handler(client, message, "absolute")
 
 
 @app.on_message(filters.command("darkv2", prefixes="/"), group=709)
-async def darkv_handler(client, message):
-    await generate_image_handler(client, message, model_id=14)
+async def darkv2_handler(client, message):
+    await generate_image_handler(client, message, "darkv2")
 
 
 @app.on_message(filters.command("creative", prefixes="/"), group=710)
 async def creative_handler(client, message):
-    await generate_image_handler(client, message, model_id=12)
+    await generate_image_handler(client, message, "creative")
+
 
 __PLUGIN__ = "AI"
-
 __HELP__ = """
- Artificial Intelligence Functions:
+**AI Image Generator**
 
-Command: /meinamix
-  • Description: Generates an image using the meinamix model.
+Reply-less commands — just add a prompt after the command:
 
-Command: /darksushi
-  • Description: Generates an image using the darksushi model.
+• `/meinamix <prompt>` — anime style
+• `/darksushi <prompt>` — dark anime style
+• `/darksushimix <prompt>` — dark mixed style
+• `/anylora <prompt>` — anime illustration
+• `/anything <prompt>` — detailed anime illustration
+• `/cetusmix <prompt>` — vibrant anime art
+• `/absolute <prompt>` — high quality anime art
+• `/darkv2 <prompt>` — dark fantasy anime
+• `/creative <prompt>` — creative digital art
 
-Command: /meinahentai
-  • Description: Generates an image using the meinahentai model.
-
-Command: /darksushimix
-  • Description: Generates an image using the darksushimix model.
-
-Command: /anylora
-  • Description: Generates an image using the anylora model.
-
-Command: /cetsumix
-  • Description: Generates an image using the cetus-mix model.
-
-Command: /darkv2
-  • Description: Generates an image using the darkv2 model.
-
-Command: /creative
-  • Description: Generates an image using the creative model.
-  """
-
+Example: `/meinamix a girl reading under a cherry tree`
+"""

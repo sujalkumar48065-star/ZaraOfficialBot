@@ -554,22 +554,20 @@ INSULT_STRINGS = [
 
 
 BAN_GIFS = [
-    "https://envs.sh/Lwu.mp4",
-    "https://envs.sh/5Y9.mp4",
-    "https://envs.sh/5Cz.mp4",
+    "https://graph.org/file/4148eee2228b6932b87d8.mp4",
+    "https://graph.org/file/8e4d7e3213ab240f9df0b.mp4",
 ]
 
 
 KICK_GIFS = [
-    "https://envs.sh/5C3.mp4",
-    "https://envs.sh/5Y9.mp4",
-    "https://envs.sh/5CY.mp4",
+    "https://graph.org/file/71b56eee6b5f4b46d89bb.mp4",
+    "https://graph.org/file/5f2e2de605dabcba88250.mp4",
 ]
 
 
 MUTE_GIFS = [
-    "https://envs.sh/5CC.mp4",
-    "https://envs.sh/5CY.mp4",
+    "https://graph.org/file/8e4d7e3213ab240f9df0b.mp4",
+    "https://graph.org/file/4148eee2228b6932b87d8.mp4",
 ]
 
 NOWYES = [
@@ -595,7 +593,7 @@ NO       NO   NONONO            NONO
 """
 ]
 
-StartVideo = "https://envs.sh/5C3.mp4"
+StartVideo = "https://graph.org/file/5f2e2de605dabcba88250.mp4"
 
 
 birthday_wish = [

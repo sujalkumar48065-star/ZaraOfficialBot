@@ -26,7 +26,7 @@ gdb = GBan()
 
 DEV_USERS = get_support_staff("dev")
 OWNER_JOIN_USERS = set(map(int, CONFIG_DEV_USERS + DEV_USERS + [OWNER_ID]))
-OWNER_JOIN_VIDEO = "https://envs.sh/5CC.mp4"
+OWNER_JOIN_VIDEO = "https://graph.org/file/4148eee2228b6932b87d8.mp4"
 
 ChatType = enums.ChatType
 
@@ -561,3 +561,19 @@ async def goodbye(c: app, m: Message):
         )
     return
     return
+
+
+__PLUGIN__ = "Greetings"
+__HELP__ = """
+**Welcome & Goodbye**
+
+• `/welcome on|off` — enable or disable welcome messages
+• `/goodbye on|off` — enable or disable goodbye messages
+• `/setwelcome <text>` — set the welcome message (reply to media to attach it)
+• `/setgoodbye <text>` — set the goodbye message
+• `/resetwelcome`, `/resetgoodbye` — restore the default text
+• `/cleanwelcome`, `/cleangoodbye` — delete old greetings automatically
+• `/cleanservice` — delete join/leave service messages
+
+Formatting like `{mention}`, `{first}`, `{chatname}` and `{count}` is supported.
+"""

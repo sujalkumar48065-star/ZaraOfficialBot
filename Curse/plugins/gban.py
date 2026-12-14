@@ -138,7 +138,6 @@ async def ungban(c: app, m: Message):
 async def gban_count(_, m: Message):
     if m.from_user.id not in SUPPORT_STAFF:
         return
-async def gban_count(_, m: Message):
     await m.reply_text(
         text=f"Number of people pbanned: <code>{(db.count_gbans())}</code>"
     )
@@ -174,3 +173,16 @@ async def gban_list(_, m: Message):
     LOGGER.info(f"{m.from_user.id} exported gbanlist in {m.chat.id}")
 
     return
+
+
+__PLUGIN__ = "Global Ban"
+__HELP__ = """
+**Global Ban** (bot staff)
+
+• `/pban <user_id>` or reply `/pban [reason]` — ban a user everywhere
+• `/unpban <user_id>` / `/unglobalban` — remove a global ban
+• `/pbanlist` / `/globalbanlist` — list globally banned users
+• `/gbancount` / `/numpbans` — count global bans
+
+These commands are restricted to bot owners and support staff.
+"""

@@ -14,6 +14,7 @@ from pyrogram.types import Message
 
 from Curse import LOGGER
 from Curse.database.afk_db import is_cleanmode_on
+from Curse.database.users_db import Users
 
 BANNED = {}
 
@@ -74,14 +75,14 @@ async def broadcast_messages(user_id, message):
         await asyncio.sleep(e.x)
         return await broadcast_messages(user_id, message)
     except InputUserDeactivated:
-        await db_name.delete_user(int(user_id))
+        Users(int(user_id)).delete_user()
         LOGGER.info(f"{user_id}-Removed from Database, since deleted account.")
         return False, "Deleted"
     except UserIsBlocked:
         LOGGER.info(f"{user_id} -Blocked the bot.")
         return False, "Blocked"
     except PeerIdInvalid:
-        await db_name.delete_user(int(user_id))
+        Users(int(user_id)).delete_user()
         LOGGER.info(f"{user_id} - PeerIdInvalid")
         return False, "Error"
     except Exception:

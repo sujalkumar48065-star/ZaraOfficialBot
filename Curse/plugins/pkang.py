@@ -41,13 +41,13 @@ async def _packkang(app, message):
     sticks = []
 
     for i in shits:
-        sex = pyrogram.raw.types.InputDocument(
+        sticker_doc = pyrogram.raw.types.InputDocument(
             id=i.id, access_hash=i.access_hash, file_reference=i.thumbs[0].bytes
         )
 
         sticks.append(
             pyrogram.raw.types.InputStickerSetItem(
-                document=sex, emoji=i.attributes[1].alt
+                document=sticker_doc, emoji=i.attributes[1].alt
             )
         )
 
@@ -77,3 +77,13 @@ async def _packkang(app, message):
         )
     except Exception as e:
         await message.reply(str(e))
+
+
+__PLUGIN__ = "Sticker Kang"
+__HELP__ = """
+**Sticker Kang**
+
+• `/pkang [pack name]` — reply to a static sticker to copy it into a new pack
+
+Animated and video stickers are not supported.
+"""

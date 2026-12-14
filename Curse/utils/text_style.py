@@ -67,9 +67,11 @@ def smallcaps_html(text):
 
 
 PROTECTED_RE = re.compile(
-    r"(```.*?```|`[^`]*`|https?://\S+|www\.\S+|@[A-Za-z0-9_]+"
-    r"|/[A-Za-z0-9_]+|\[[^\]]*\]\([^)]*\)|<[^>]+>|\{[^}]*\})",
-    re.S,
+    r"(```.*?```|`[^`]*`|<code>.*?</code>|<pre>.*?</pre>"
+    r"|<a\s[^>]*>.*?</a>|<[^>]+>"
+    r"|https?://\S+|www\.\S+|@[A-Za-z0-9_]+"
+    r"|/[A-Za-z0-9_]+|\[[^\]]*\]\([^)]*\)|\{[^}]*\})",
+    re.S | re.I,
 )
 
 
@@ -80,9 +82,9 @@ def stylish(text):
         if not chunk:
             continue
         if PROTECTED_RE.fullmatch(chunk):
-            parts.append(strip_emoji(chunk))
+            parts.append(chunk)
         else:
-            parts.append(strip_emoji(chunk).translate(SMALLCAPS))
+            parts.append(chunk.translate(SMALLCAPS))
     return "".join(parts)
 
 

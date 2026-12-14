@@ -1,19 +1,67 @@
-import nekos
+"""SFW anime reaction GIFs, wallpapers and stickers.
+
+Sources, in order of preference:
+
+1. Bundled GIFs in ``assets/gifs`` (fast, never rate limited).
+2. nekos.best v2 — needs the custom User-Agent it asks for.
+3. otakugifs.xyz.
+
+Every category is validated against
+:mod:`Curse.utils.safe_categories`, so unknown or adult names never reach a
+provider.
+"""
+
+from __future__ import annotations
+
+import random
+from pathlib import Path
+
 import httpx
 from pyrogram import filters
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 
 from Curse.bot_class import app
 from Curse.database.toggle_mongo import is_nekomode_on, nekomode_off, nekomode_on
-from Curse.extras.https import fetch  # Import the fetch function
+from Curse.extras.https import fetch
 from Curse.utils.custom_filters import admin_filter
+from Curse.utils.safe_categories import is_allowed_reaction
 
-from pathlib import Path as _Path
-import random as _random
+GIF_DIR = Path(__file__).resolve().parents[2] / "assets" / "gifs"
+NEKOS_BEST = "https://nekos.best/api/v2/{category}"
+OTAKUGIFS = "https://api.otakugifs.xyz/gif?reaction={category}"
+USER_AGENT = "ZaraBot/1.0 (+https://t.me/Meee_Zarabot)"
 
-url_sfw = "https://api.waifu.pics/sfw/"
-otakugifs = "https://api.otakugifs.xyz/gif?reaction="
-GIF_DIR = _Path(__file__).resolve().parents[2] / "assets" / "gifs"
+REACTIONS = [
+    "waifu",
+    "neko",
+    "shinobu",
+    "megumin",
+    "bully",
+    "cuddle",
+    "cry",
+    "hug",
+    "awoo",
+    "kiss",
+    "pat",
+    "smug",
+    "bonk",
+    "yeet",
+    "blush",
+    "smile",
+    "wave",
+    "highfive",
+    "handhold",
+    "nom",
+    "bite",
+    "glomp",
+    "slap",
+    "happy",
+    "wink",
+    "poke",
+    "dance",
+    "cringe",
+    "tickle",
+]
 
 OTAKUGIFS_ALIASES = {
     "waifu": "hug",
@@ -23,137 +71,118 @@ OTAKUGIFS_ALIASES = {
     "awoo": "happy",
     "glomp": "cuddle",
     "cringe": "slap",
+    "bully": "bonk",
+    "yeet": "highfive",
+    "handhold": "highfive",
+    "cry": "cry",
 }
 
 
-def _local_gif(name):
+def _local_gif(name: str):
     files = sorted(GIF_DIR.glob(f"{name}-*.gif"))
-    return _random.choice(files) if files else None
+    return random.choice(files) if files else None
+
+
+async def _remote_gif(name: str):
+    sources = (
+        NEKOS_BEST.format(category=name),
+        OTAKUGIFS.format(category=OTAKUGIFS_ALIASES.get(name, name)),
+    )
+    for source in sources:
+        try:
+            response = await fetch.get(source, headers={"User-Agent": USER_AGENT})
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError):
+            continue
+        if isinstance(payload, dict):
+            results = payload.get("results")
+            if isinstance(results, list) and results and results[0].get("url"):
+                return results[0]["url"]
+            if payload.get("url"):
+                return payload["url"]
+            data = payload.get("data")
+            if isinstance(data, dict) and data.get("url"):
+                return data["url"]
+    return None
+
+
+async def _picker(_, message):
+    """Shared body for every /reaction command."""
+    if not await is_nekomode_on(message.chat.id):
+        return await message.reply_text("Fun mode is off here. Enable it with /nekomode on")
+    target = (message.command[0] if message.command else "").lower()
+    if not is_allowed_reaction(target):
+        return await message.reply_text("That category is not available.")
+
+    local = _local_gif(target)
+    if local is not None:
+        return await message.reply_animation(animation=str(local))
+
+    url = await _remote_gif(target)
+    if not url:
+        return await message.reply_text("Couldn't get a GIF right now. Try again in a moment.")
+    return await message.reply_animation(animation=url)
+
+
+@app.on_message(filters.command(REACTIONS))
+async def nekomode_commands(_, message):
+    await _picker(_, message)
 
 
 @app.on_message(filters.command("wallpaper"))
-async def wallpaper(client, message):
-    chat_id = message.chat.id
-    nekomode_status = await is_nekomode_on(chat_id)
-    if nekomode_status:
-        target = "wallpaper"
-        img_url = nekos.img(
-            target
-        )  # Replace nekos.img(target) with the correct function call
-        await message.reply_photo(photo=img_url)
+async def wallpaper(_, message):
+    if not await is_nekomode_on(message.chat.id):
+        return await message.reply_text("Fun mode is off here. Enable it with /nekomode on")
+    try:
+        response = await fetch.get(
+            NEKOS_BEST.format(category="waifu"), headers={"User-Agent": USER_AGENT}
+        )
+        response.raise_for_status()
+        results = response.json().get("results") or []
+        photo = results[0]["url"] if results else None
+    except (httpx.HTTPError, ValueError, KeyError, IndexError):
+        photo = None
+    if not photo:
+        return await message.reply_text("Couldn't fetch a wallpaper right now. Try again later.")
+    await message.reply_photo(photo=photo)
 
 
-@app.on_message(filters.command("nekomode on") & admin_filter)
-async def enable_nekomode(client, message):
-    chat_id = message.chat.id
-    await nekomode_on(chat_id)
-    await message.reply("Nekomode has been enabled.")
-
-
-@app.on_message(filters.command("nekomode off") & admin_filter)
-async def disable_nekomode(client, message):
-    chat_id = message.chat.id
-    await nekomode_off(chat_id)
-    await message.reply("Nekomode has been disabled.")
-
-
-@app.on_message(
-    filters.command(
-        [
-            "waifu",
-            "neko",
-            "shinobu",
-            "megumin",
-            "bully",
-            "cuddle",
-            "cry",
-            "hug",
-            "awoo",
-            "kiss",
-            "lick",
-            "pat",
-            "smug",
-            "bonk",
-            "yeet",
-            "blush",
-            "smile",
-            "spank",
-            "wave",
-            "highfive",
-            "handhold",
-            "nom",
-            "bite",
-            "glomp",
-            "slap",
-            "happy",
-            "wink",
-            "poke",
-            "dance",
-            "cringe",
-            "tickle",
-        ]
-    )
-)
-async def nekomode_commands(client, message):
-    chat_id = message.chat.id
-    nekomode_status = await is_nekomode_on(chat_id)
-    if nekomode_status:
-        target = message.command[0].lower()
-
-        local = _local_gif(target)
-        if local:
-            await message.reply_animation(animation=str(local))
-            return
-
-        img = None
-        for source in (
-            f"{otakugifs}{OTAKUGIFS_ALIASES.get(target, target)}",
-            f"{url_sfw}{target}",
-        ):
-            try:
-                response = await fetch.get(source)
-                response.raise_for_status()
-                result = response.json()
-                img = result.get("url") or result.get("data", {}).get("url")
-                if img:
-                    break
-            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
-                continue
-
-        if not img:
-            await message.reply_text("ᴄᴏᴜʟᴅɴ'ᴛ ɢᴇᴛ ᴀ ɢɪғ ʀɪɢʜᴛ ɴᴏᴡ. ᴛʀʏ ᴀɢᴀɪɴ.")
-            return
-
-        await message.reply_animation(img)
+@app.on_message(filters.command("nekomode") & admin_filter)
+async def nekomode_toggle(_, message):
+    args = message.command[1:] if len(message.command) > 1 else []
+    action = args[0].lower() if args else ""
+    if action in {"on", "yes", "enable", "1"}:
+        await nekomode_on(message.chat.id)
+        return await message.reply_text("Fun GIF mode enabled.")
+    if action in {"off", "no", "disable", "0"}:
+        await nekomode_off(message.chat.id)
+        return await message.reply_text("Fun GIF mode disabled.")
+    return await message.reply_text("Usage: /nekomode on — or /nekomode off")
 
 
 @app.on_callback_query(filters.regex(r"^more_nekos$"))
-async def normal_welcome_callback(_, query: CallbackQuery, todo="commands"):
+async def more_nekos_callback(_, query: CallbackQuery):
     await query.answer()
     await query.message.edit_text(
-        "**More Neko Commands:**\n\n"
-        "• /cuddle: sends random cuddle GIFs.\n"
-        "• /cry: sends random cry GIFs.\n"
-        "• /bonk: sends random cuddle GIFs.\n"
-        "• /foxgirl: sends random foxgirl source images.\n"
-        "• /smug: sends random smug GIFs.\n"
-        "• /slap: sends random slap GIFs.\n"
-        "• /hug: get hugged or hug a user.\n"
-        "• /pat: pats a user or get patted.\n"
-        "• /spank: sends a random spank gif.\n"
-        "• /dance: sends a random dance gif.\n"
-        "• /poke: sends a random poke gif.\n"
-        "• /wink: sends a random wink gif.\n"
-        "• /kickgif: sends random kick GIFs.\n"
-        "• /killgif: sends random kill GIFs.\n"
-        "• /bite: sends random bite GIFs.\n"
-        "• /handhold: sends random handhold GIFs.\n",
+        "**More fun commands**\n\n"
+        "• /cuddle — random cuddle GIF\n"
+        "• /cry — random crying GIF\n"
+        "• /bonk — bonk someone\n"
+        "• /smug — smug reaction\n"
+        "• /slap — playful slap\n"
+        "• /hug — hug someone\n"
+        "• /pat — pat someone\n"
+        "• /dance — dance GIF\n"
+        "• /poke — poke someone\n"
+        "• /wink — wink reaction\n"
+        "• /bite — playful bite\n"
+        "• /handhold — hold hands\n"
+        "• /tickle — tickle someone\n"
+        "• /highfive — high five\n"
+        "• /wallpaper — SFW anime wallpaper",
         reply_markup=InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(" 𝘽𝘼𝘾𝙆", todo),
-                ],
-            ],
+            [[InlineKeyboardButton("Back", callback_data="commands")]]
         ),
     )
 
@@ -164,21 +193,17 @@ __buttons__ = [
 ]
 
 __HELP__ = """
-** Sends fun Gifs**
+**Fun reaction GIFs (SFW only)**
 
- /nekomode on : Enables fun neko mode.
- /nekomode off : Disables fun neko mode
+• /nekomode on — enable fun GIFs in this chat
+• /nekomode off — disable them
+• /wallpaper — random SFW anime wallpaper
 
-• /bully: sends random bully gifs.
-• /neko: sends random neko gifs.
-• /wallpaper: sends random wallpapers.
-• /highfive: sends random highfive gifs.
-• /tickle: sends random tickle GIFs.
-• /wave: sends random wave GIFs.
-• /smile: sends random smile GIFs.
-• /feed: sends random feeding GIFs.
-• /blush: sends random blush GIFs.
-• /avatar: sends random avatar stickers.
-• /waifu: sends random waifu stickers.
-• /kiss: sends random kissing GIFs.
+• /hug • /kiss • /pat • /cuddle
+• /slap • /bonk • /bite • /poke
+• /tickle • /highfive • /handhold
+• /dance • /wave • /smile • /blush
+• /happy • /wink • /smug • /cry
+• /waifu • /neko • /shinobu • /megumin
+• /awoo • /glomp • /cringe • /yeet • /bully
 """

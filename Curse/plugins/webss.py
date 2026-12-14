@@ -38,3 +38,13 @@ async def take_ss(_, ctx: Message, strings):
             os.remove(download_file_path)
     except Exception as e:
         await msg.edit(strings("ss_failed_str").format(err=str(e)))
+
+
+__PLUGIN__ = "Screenshot"
+__HELP__ = """
+**Website Screenshot**
+
+• `/webss <url>` — take a 1280x720 screenshot of a web page
+
+Example: `/webss example.com`
+"""
