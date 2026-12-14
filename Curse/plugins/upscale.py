@@ -24,14 +24,8 @@ def _local_upscale(raw: bytes) -> bytes:
     with Image.open(BytesIO(raw)) as image:
         image = image.convert("RGB")
         width, height = image.size
-        # Keep the result below Telegram's 10 000 px / 50 MB limits.
-        factor = 2
-        while width * factor > 10_000 or height * factor > 10_000:
-            factor -= 0.25
-            if factor <= 1:
-                break
-        if factor <= 1:
-            factor = 2
+        # Keep the result below Telegram's 10 000 px limit without shrinking.
+        factor = max(1.0, min(2.0, 10_000 / max(width, height)))
         upscaled = image.resize(
             (int(width * factor), int(height * factor)), Image.LANCZOS
         )

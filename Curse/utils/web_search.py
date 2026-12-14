@@ -87,7 +87,7 @@ async def bing_search(query: str, limit: int = 5) -> list[tuple[str, str]]:
     async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
         response = await client.get(
             "https://www.bing.com/search",
-            params={"q": query, "count": max(10, limit)},
+            params={"q": query, "count": max(10, limit), "mkt": "en-US", "setlang": "en-US", "cc": "US"},
             headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"},
         )
         response.raise_for_status()
@@ -117,7 +117,7 @@ async def bing_images(query: str, limit: int = 6) -> list[str]:
     async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
         response = await client.get(
             "https://www.bing.com/images/async",
-            params={"q": query, "first": 1, "count": 35, "adlt": "strict"},
+            params={"q": query, "first": 1, "count": 35, "adlt": "strict", "mkt": "en-US", "setlang": "en-US"},
             headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"},
         )
         response.raise_for_status()
