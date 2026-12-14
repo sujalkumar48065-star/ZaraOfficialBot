@@ -80,3 +80,49 @@ async def edit_text(chat_id: int, message_id: int, text: str, rows, parse_mode: 
         disable_web_page_preview=True,
         reply_markup={"inline_keyboard": rows_to_json(rows)},
     )
+
+
+async def send_video(chat_id: int, video: str, caption: str, rows, parse_mode: str | None = None, reply_to: int | None = None):
+    payload = {
+        "chat_id": chat_id,
+        "video": video,
+        "caption": caption,
+        "supports_streaming": True,
+        "reply_markup": {"inline_keyboard": rows_to_json(rows)},
+    }
+    if parse_mode:
+        payload["parse_mode"] = parse_mode
+    if reply_to:
+        payload["reply_to_message_id"] = reply_to
+        payload["allow_sending_without_reply"] = True
+    return await _call("sendVideo", **payload)
+
+
+async def send_photo(chat_id: int, photo_path: str, caption: str, rows, parse_mode: str | None = None, reply_to: int | None = None):
+    token = Config.BOT_TOKEN
+    if not token:
+        return None
+    data = {
+        "chat_id": str(chat_id),
+        "caption": caption,
+        "reply_markup": __import__("json").dumps({"inline_keyboard": rows_to_json(rows)}),
+    }
+    if parse_mode:
+        data["parse_mode"] = parse_mode
+    if reply_to:
+        data["reply_to_message_id"] = str(reply_to)
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            with open(photo_path, "rb") as handle:
+                files = {"photo": (photo_path.rsplit("/", 1)[-1], handle, "image/jpeg")}
+                response = await client.post(
+                    API_ROOT.format(token=token, method="sendPhoto"), data=data, files=files
+                )
+            payload = response.json()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Styled sendPhoto failed: %s", exc)
+        return None
+    if not payload.get("ok"):
+        LOGGER.warning("Styled sendPhoto rejected: %s", payload.get("description"))
+        return None
+    return payload.get("result")

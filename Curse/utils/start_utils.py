@@ -19,7 +19,7 @@ from Curse.utils.string import (
     escape_mentions_using_curly_brackets,
     parse_button,
 )
-from Curse.utils.text_style import smallcaps, stylish
+from Curse.utils.text_style import blockquote, smallcaps, stylish
 from Curse.vars import Config
 
 # Initialize
@@ -239,7 +239,7 @@ async def get_help_msg(m: Message or CallbackQuery, help_option: str):
             if help_option in HELP_COMMANDS[i]["alt_cmds"]
         )
         help_kb = ikb(ou, True, "commands")
-        help_msg = f"**{(help_option_value)}:**"
+        help_msg = blockquote(help_option_value)
         LOGGER.info(
             f"{m.from_user.id} fetched help for {help_option} in {m.chat.id}",
         )

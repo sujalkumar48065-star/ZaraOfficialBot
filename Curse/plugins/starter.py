@@ -17,7 +17,7 @@ from Curse.utils.extras import StartVideo
 from Curse.utils.kbhelpers import ikb
 from Curse.utils.start_utils import (gen_start_kb, get_help_msg,
                                       get_private_note, get_private_rules)
-from Curse.utils.text_style import smallcaps, smallcaps_html, stylish
+from Curse.utils.text_style import blockquote, smallcaps, smallcaps_html, stylish
 from Curse.vars import Config
 from Curse.utils.paginate import paginate_modules
 from Curse.utils import styled_ui
@@ -31,6 +31,31 @@ def _telegram_url(username, query=""):
 
 
 async def _reply_start_video(message, caption, reply_markup=None, parse_mode=None, quote=True):
+    rows = getattr(reply_markup, "inline_keyboard", None)
+    if rows:
+        sent = await styled_ui.send_video(
+            message.chat.id,
+            StartVideo,
+            caption,
+            rows,
+            parse_mode="html" if str(parse_mode).lower().endswith("html") else None,
+            reply_to=message.id if quote else None,
+        )
+        if sent:
+            return sent
+    from pathlib import Path as _Path
+    _start_image = _Path(__file__).resolve().parents[2] / "assets" / "start.jpg"
+    if _start_image.exists():
+        sent = await styled_ui.send_photo(
+            message.chat.id,
+            str(_start_image),
+            caption,
+            rows or [],
+            parse_mode="html" if str(parse_mode).lower().endswith("html") else None,
+            reply_to=message.id if quote else None,
+        )
+        if sent:
+            return sent
     return await message.reply_video(
         video=StartVideo,
         caption=caption,
@@ -389,29 +414,31 @@ async def help_button(_,query):
         """I'm here to help you manage your groups
 Commands available."""
     )
-    mod_match = re.match(r"help_module\((.+?)\)", query.data)
-    prev_match = re.match(r"help_prev\((.+?)\)", query.data)
-    next_match = re.match(r"help_next\((.+?)\)", query.data)
-    back_match = re.match(r"help_back", query.data)
+    mod_match = re.match(r"help_module\((\d+),(.+?)\)", query.data)
+    prev_match = re.match(r"help_prev\((\d+)\)", query.data)
+    next_match = re.match(r"help_next\((\d+)\)", query.data)
+    back_match = re.match(r"help_back(?:\((\d+)\))?", query.data)
     try:
         if back_match:
-            rows = paginate_modules(0, HELP_COMMANDS, "help")
+            page = int(back_match.group(1) or 0)
+            rows = paginate_modules(page, HELP_COMMANDS, "help")
             if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
                 await query.message.edit_caption(
                     HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
                 )
         elif mod_match:
-            module = mod_match.group(1)
+            page = int(mod_match.group(1))
+            module = mod_match.group(2)
             text = (
-                "**{} {}**:\n".format(
+                "**{} {}**\n".format(
                     smallcaps("Available commands for"),
                     smallcaps(module.replace("_", " ").title()),
                 )
-                + HELP_COMMANDS[f"plugins.{module}"]["help_msg"]
+                + blockquote(HELP_COMMANDS[f"plugins.{module}"]["help_msg"])
             )
             await query.message.edit_caption(
                 text,
-                reply_markup=_back_close_markup("help_back"),
+                reply_markup=_back_close_markup(f"help_back({page})"),
             )
 
         elif prev_match:

@@ -18,6 +18,9 @@ from Curse.plugins.scheduled_jobs import *
 from Curse.supports import *
 from Curse.vars import Config
 from Curse.utils.keepalive import self_ping_loop
+from Curse.utils import font_patch
+
+font_patch.install()
 
 INITIAL_LOCK = RLock()
 TOKEN_ERROR_NAMES = {

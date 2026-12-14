@@ -84,3 +84,11 @@ def stylish(text):
         else:
             parts.append(strip_emoji(chunk).translate(SMALLCAPS))
     return "".join(parts)
+
+
+def blockquote(text):
+    """Quote every non-empty line using Telegram's blockquote markdown."""
+    lines = []
+    for line in (text or "").splitlines():
+        lines.append(f"> {line}" if line.strip() else "")
+    return "\n".join(lines)

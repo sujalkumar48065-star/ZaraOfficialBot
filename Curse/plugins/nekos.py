@@ -8,7 +8,27 @@ from Curse.database.toggle_mongo import is_nekomode_on, nekomode_off, nekomode_o
 from Curse.extras.https import fetch  # Import the fetch function
 from Curse.utils.custom_filters import admin_filter
 
+from pathlib import Path as _Path
+import random as _random
+
 url_sfw = "https://api.waifu.pics/sfw/"
+otakugifs = "https://api.otakugifs.xyz/gif?reaction="
+GIF_DIR = _Path(__file__).resolve().parents[2] / "assets" / "gifs"
+
+OTAKUGIFS_ALIASES = {
+    "waifu": "hug",
+    "neko": "hug",
+    "shinobu": "pat",
+    "megumin": "pat",
+    "awoo": "happy",
+    "glomp": "cuddle",
+    "cringe": "slap",
+}
+
+
+def _local_gif(name):
+    files = sorted(GIF_DIR.glob(f"{name}-*.gif"))
+    return _random.choice(files) if files else None
 
 
 @app.on_message(filters.command("wallpaper"))
@@ -79,16 +99,28 @@ async def nekomode_commands(client, message):
     nekomode_status = await is_nekomode_on(chat_id)
     if nekomode_status:
         target = message.command[0].lower()
-        url = f"{url_sfw}{target}"
 
-        try:
-            response = await fetch.get(url)
-            response.raise_for_status()
-            result = response.json()
-            img = result.get("url")
-            if not img:
-                raise ValueError("waifu.pics response did not include a url")
-        except (httpx.HTTPError, ValueError, TypeError):
+        local = _local_gif(target)
+        if local:
+            await message.reply_animation(animation=str(local))
+            return
+
+        img = None
+        for source in (
+            f"{otakugifs}{OTAKUGIFS_ALIASES.get(target, target)}",
+            f"{url_sfw}{target}",
+        ):
+            try:
+                response = await fetch.get(source)
+                response.raise_for_status()
+                result = response.json()
+                img = result.get("url") or result.get("data", {}).get("url")
+                if img:
+                    break
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+                continue
+
+        if not img:
             await message.reply_text("ᴄᴏᴜʟᴅɴ'ᴛ ɢᴇᴛ ᴀ ɢɪғ ʀɪɢʜᴛ ɴᴏᴡ. ᴛʀʏ ᴀɢᴀɪɴ.")
             return
 
