@@ -1,8 +1,8 @@
 {
-  "plugins": 72,
-  "total_lines": 20712,
-  "commands": 315,
-  "handlers": 454,
+  "plugins": 74,
+  "total_lines": 21646,
+  "commands": 335,
+  "handlers": 489,
   "syntax_errors": [],
   "duplicate_commands": {},
   "stale_help_commands": {
@@ -218,11 +218,17 @@
     "kickthefools": [
       "mass_action.py"
     ],
-    "nom": [
+    "animegif": [
+      "nekos.py"
+    ],
+    "highfive": [
       "nekos.py"
     ],
     "privnotes": [
       "notes.py"
+    ],
+    "pets": [
+      "pets.py"
     ],
     "q": [
       "quotley.py"
@@ -248,6 +254,12 @@
     "@all": [
       "tagall.py"
     ],
+    "speak": [
+      "tts.py"
+    ],
+    "voice": [
+      "tts.py"
+    ],
     "removewarn": [
       "warns.py"
     ],
@@ -266,7 +278,7 @@
     "watchers.py"
   ],
   "duplicate_functions": {},
-  "unique_external_urls": 214,
+  "unique_external_urls": 211,
   "urls": {
     "https://i.imgur.com/0qK7TAN.jpg": 2,
     "https://i.imgur.com/1Au8gdf.jpg": 2,
@@ -364,7 +376,6 @@
     "https://t.me/{bot.username}?start=start": 1,
     "https://graph.org/file/8e4d7e3213ab240f9df0b.mp4": 2,
     "https://catbox.moe/user/api.php": 2,
-    "https://black-bay.vercel.app/cosplay": 1,
     "https://telegra.ph/file/e458d20773173645b795a-c9c15cf9964bd72681.jpg": 1,
     "https://api.urbandictionary.com/v0/define?term={text}": 1,
     "https://api.github.com/users/{username}": 1,
@@ -455,9 +466,6 @@
     "https://example.com": 1,
     "https://example.com\\": 1,
     "https://meme-api.com/gimme/{subreddit}": 1,
-    "https://api.otakugifs.xyz/gif?reaction={category}": 1,
-    "https://nekos.best/api/v2/{category}": 1,
-    "https://t.me/Meee_Zarabot": 1,
     "https://t.me/{Config.BOT_USERNAME}?start=note_{m.chat.id}_{note_hash}": 1,
     "https://t.me/{Config.BOT_USERNAME}?start=notes_{m.chat.id}": 1,
     "https://t.me/c/{link_chat_id}/{m.reply_to_message.id}": 1,
@@ -479,6 +487,7 @@
     "https://apis.xditya.me/write": 1,
     "https://grexlabs.in/api/v1/images/generations": 1,
     "https://image.pollinations.ai/prompt/": 1,
+    "https://pollinations.ai/p/": 1,
     "https://lexica.qewertyy.dev/upscale": 1,
     "https://webss.yasirapi.eu.org/api?url={url}&width=1280&height=720": 1,
     "https://{ctx.command[1]}": 1

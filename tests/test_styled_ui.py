@@ -1,5 +1,6 @@
 """Button colour resolution for the Bot API keyboard helper."""
 
+import asyncio
 import importlib.util
 import sys
 import types
@@ -58,3 +59,58 @@ def test_rows_to_json_carries_style_and_targets():
         "style": "primary",
     }
     assert payload[0][1]["style"] == "danger"
+
+
+def test_send_media_uses_bot_api_fields(monkeypatch):
+    captured = {}
+
+    async def fake_call(method, timeout=25, **payload):
+        captured.update(method=method, timeout=timeout, payload=payload)
+        return {"message_id": 7}
+
+    monkeypatch.setattr(styled_ui, "_call", fake_call)
+    rows = [[FakeButton("Another", callback_data="wall_next:any", style="success")]]
+    result = asyncio.run(
+        styled_ui.send_media(
+            11,
+            "animation",
+            "https://cdn.example/hug.gif",
+            "Hello there",
+            rows,
+            reply_to=5,
+        )
+    )
+
+    assert result == {"message_id": 7}
+    assert captured["method"] == "sendAnimation"
+    assert captured["payload"]["animation"] == "https://cdn.example/hug.gif"
+    assert captured["payload"]["reply_to_message_id"] == 5
+    assert captured["payload"]["reply_markup"]["inline_keyboard"][0][0]["style"] == "success"
+    assert "ʜ" in captured["payload"]["caption"]
+
+
+def test_edit_media_keeps_coloured_buttons(monkeypatch):
+    captured = {}
+
+    async def fake_call(method, timeout=25, **payload):
+        captured.update(method=method, payload=payload)
+        return {"message_id": 3}
+
+    monkeypatch.setattr(styled_ui, "_call", fake_call)
+    rows = [[FakeButton("Close", callback_data="close_menu")]]
+    result = asyncio.run(
+        styled_ui.edit_media(
+            11,
+            3,
+            "photo",
+            "https://cdn.example/wall.jpg",
+            "Fresh wallpaper",
+            rows,
+        )
+    )
+
+    assert result == {"message_id": 3}
+    assert captured["method"] == "editMessageMedia"
+    assert captured["payload"]["media"]["type"] == "photo"
+    assert captured["payload"]["media"]["media"] == "https://cdn.example/wall.jpg"
+    assert captured["payload"]["reply_markup"]["inline_keyboard"][0][0]["style"] == "danger"

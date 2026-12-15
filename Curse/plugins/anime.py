@@ -44,6 +44,9 @@ from Curse import (
     DB_URI as MONGO_DB_URI,
 )
 from Curse.bot_class import app
+from Curse.utils import styled_ui
+from Curse.utils.media_engine import MediaItem, choose_media, fetch_anime_quote
+from Curse.utils.presentation import button, media_caption, safe
 
 # <=======================================================================================================>
 
@@ -4976,33 +4979,112 @@ async def filler_btn(client: app, cq: CallbackQuery, cdata: dict):
 
 @app.on_message(filters.command("animequotes"))
 async def animequotes(client, message):
-    name = (
-        message.reply_to_message.from_user.first_name
-        if message.reply_to_message
-        else message.from_user.first_name
+    quote = await fetch_anime_quote() or _fallback_quote()
+    item = choose_media(
+        [MediaItem(url=url, source="quotes", title="anime quote") for url in QUOTES_IMG],
+        message.chat.id,
+        "animequote",
     )
-    keyboard = [[InlineKeyboardButton(text="CHANGE", callback_data="changek_quote")]]
-    await message.reply_photo(
-        photo=random.choice(QUOTES_IMG),
-        reply_markup=InlineKeyboardMarkup(keyboard),
-    )
+    if not item:
+        return await message.reply_text("Couldn't load an anime quote right now.")
+    keyboard = [
+        [button("Change", callback_data="changek_quote", style="success")],
+    ]
+    caption = _quote_caption(quote)
+    if not await styled_ui.send_media(
+        message.chat.id,
+        "photo",
+        item.url,
+        caption,
+        keyboard,
+        reply_to=message.id,
+    ):
+        await message.reply_photo(
+            photo=item.url,
+            caption=caption,
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(keyboard),
+        )
 
 
 @app.on_callback_query(filters.regex("changek_quote"))
 async def changek_quote(client, callback_query):
-    keyboard = [[InlineKeyboardButton(text="CHANGE", callback_data="changek_quote")]]
-    for quote_img in random.sample(QUOTES_IMG, k=min(5, len(QUOTES_IMG))):
-        try:
-            await callback_query.edit_message_media(
-                media=InputMediaPhoto(media=quote_img),
-                reply_markup=InlineKeyboardMarkup(keyboard),
-            )
-            await callback_query.answer()
-            return
-        except MessageNotModified:
-            continue
+    quote = await fetch_anime_quote() or _fallback_quote()
+    item = choose_media(
+        [MediaItem(url=url, source="quotes", title="anime quote") for url in QUOTES_IMG],
+        callback_query.message.chat.id,
+        "animequote",
+    )
+    if not item:
+        await callback_query.answer("Couldn't load another quote right now.", show_alert=True)
+        return
+    keyboard = [[button("Change", callback_data="changek_quote", style="success")]]
+    caption = _quote_caption(quote)
+    if await styled_ui.edit_media(
+        callback_query.message.chat.id,
+        callback_query.message.id,
+        "photo",
+        item.url,
+        caption,
+        keyboard,
+    ):
+        await callback_query.answer("Here's another quote ✨")
+        return
+    try:
+        await callback_query.edit_message_media(
+            media=InputMediaPhoto(
+                media=item.url,
+                caption=caption,
+                parse_mode="HTML",
+            ),
+            reply_markup=InlineKeyboardMarkup(keyboard),
+        )
+        await callback_query.answer("Here's another quote ✨")
+        return
+    except MessageNotModified:
+        pass
+    except Exception as exc:  # noqa: BLE001 - fall back to a fresh message
+        logging.getLogger("zara").warning("Anime quote edit failed: %s", exc)
 
-    await callback_query.answer("ᴀʟʀᴇᴀᴅʏ sʜᴏᴡɪɴɢ ᴛʜɪs ǫᴜᴏᴛᴇ.")
+    await callback_query.message.reply_photo(
+        photo=item.url,
+        caption=caption,
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(keyboard),
+    )
+    await callback_query.answer()
+
+
+def _fallback_quote():
+    from Curse.utils.media_engine import AnimeQuote
+
+    text, character, anime = random.choice(QUOTE_FALLBACKS)
+    return AnimeQuote(text=text, anime=anime, character=character)
+
+
+def _quote_caption(quote) -> str:
+    source = " · ".join(
+        value for value in (getattr(quote, "character", ""), getattr(quote, "anime", "")) if value
+    )
+    body = f"“{safe(quote.text, 420)}”"
+    if source:
+        body += f"\n\n— {safe(source, 120)}"
+    return media_caption("✨ Anime quote", body, "Tap Change for another quote")
+
+
+QUOTE_FALLBACKS = [
+    ("The world is not beautiful, therefore it is.", "Kino", "Kino's Journey"),
+    ("People's lives don't end when they die. It ends when they lose faith.", "Itachi Uchiha", "Naruto"),
+    ("A lesson without pain is meaningless.", "Edward Elric", "Fullmetal Alchemist"),
+    ("Whatever happens, happens.", "Spike Spiegel", "Cowboy Bebop"),
+    ("The future belongs to those who believe in the beauty of their dreams.", "Naruto Uzumaki", "Naruto"),
+    ("Power comes in response to a need, not a desire.", "Goku", "Dragon Ball Z"),
+    ("If you don't take risks, you can't create a future.", "Monkey D. Luffy", "One Piece"),
+    ("Even a small star shines in the darkness.", "Kiki", "Kiki's Delivery Service"),
+    ("There is no shame in falling down. True shame is to not stand up again.", "Shoto Todoroki", "My Hero Academia"),
+    ("A smile is the best weapon against any problem.", "Hinata Hyuga", "Naruto"),
+]
+
 
 
 QUOTES_IMG = [

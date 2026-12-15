@@ -9,6 +9,11 @@ def test_allowlist_accepts_known_reactions():
     assert sc.is_allowed_reaction("  HUG  ")
 
 
+def test_allowlist_accepts_cute_media_categories():
+    for name in ("husbando", "kitsune", "feed", "sleep", "laugh", "wag", "love", "crush"):
+        assert sc.is_allowed_reaction(name)
+
+
 def test_allowlist_rejects_adult_categories():
     for name in ("spank", "hentai", "nsfw", "rule34", "lick", ""):
         assert not sc.is_allowed_reaction(name)

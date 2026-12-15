@@ -7,15 +7,17 @@ Everything else keeps using Pyrogram.
 
 from __future__ import annotations
 
-import hashlib
+import json
 
 import httpx
 
 from Curse import LOGGER
+from Curse.utils.text_style import stylish
 from Curse.vars import Config
 
 API_ROOT = "https://api.telegram.org/bot{token}/{method}"
 STYLES = ("primary", "success", "danger")
+MEDIA_FIELDS = {"photo": "sendPhoto", "animation": "sendAnimation", "video": "sendVideo"}
 
 
 def _style_for(button) -> str:
@@ -55,12 +57,12 @@ def rows_to_json(rows) -> list[list[dict]]:
     return payload
 
 
-async def _call(method: str, **payload):
+async def _call(method: str, timeout: float = 25, **payload):
     token = Config.BOT_TOKEN
     if not token:
         return None
     try:
-        async with httpx.AsyncClient(timeout=25) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(API_ROOT.format(token=token, method=method), json=payload)
             data = response.json()
     except Exception as exc:  # noqa: BLE001
@@ -70,6 +72,94 @@ async def _call(method: str, **payload):
         LOGGER.warning("Styled %s rejected: %s", method, data.get("description"))
         return None
     return data.get("result")
+
+
+def _rows_payload(rows) -> dict:
+    return {"inline_keyboard": rows_to_json(rows)}
+
+
+async def _call_file(method: str, field: str, path: str, payload: dict, timeout: float = 90):
+    token = Config.BOT_TOKEN
+    if not token:
+        return None
+    data = {key: value if isinstance(value, (str, dict)) else str(value) for key, value in payload.items()}
+    data.pop(field, None)
+    data["reply_markup"] = json.dumps(payload["reply_markup"])
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            with open(path, "rb") as handle:
+                files = {field: (path.rsplit("/", 1)[-1] or "media", handle)}
+                response = await client.post(
+                    API_ROOT.format(token=token, method=method), data=data, files=files
+                )
+            result = response.json()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Styled %s failed: %s", method, exc)
+        return None
+    if not result.get("ok"):
+        LOGGER.warning("Styled %s rejected: %s", method, result.get("description"))
+        return None
+    return result.get("result")
+
+
+async def send_media(
+    chat_id: int,
+    kind: str,
+    media: str,
+    caption: str,
+    rows,
+    parse_mode: str | None = "HTML",
+    reply_to: int | None = None,
+    timeout: float = 90,
+):
+    """Send a photo/GIF/video by URL or local path with coloured buttons."""
+    method = MEDIA_FIELDS.get((kind or "photo").lower())
+    if not method or not media:
+        return None
+    field = "photo" if method == "sendPhoto" else "animation" if method == "sendAnimation" else "video"
+    payload = {
+        "chat_id": chat_id,
+        field: media,
+        "caption": stylish(caption),
+        "reply_markup": _rows_payload(rows),
+    }
+    if parse_mode:
+        payload["parse_mode"] = parse_mode
+    if reply_to:
+        payload["reply_to_message_id"] = reply_to
+        payload["allow_sending_without_reply"] = True
+
+    if str(media).startswith(("http://", "https://")):
+        return await _call(method, timeout=timeout, **payload)
+    return await _call_file(method, field, str(media), payload, timeout=timeout)
+
+
+async def edit_media(
+    chat_id: int,
+    message_id: int,
+    kind: str,
+    media: str,
+    caption: str,
+    rows,
+    parse_mode: str | None = "HTML",
+):
+    """Replace a photo/GIF/video and keep coloured buttons."""
+    method = MEDIA_FIELDS.get((kind or "photo").lower())
+    if not method or not media:
+        return None
+    item = {"type": "photo" if method == "sendPhoto" else "animation" if method == "sendAnimation" else "video", "media": media}
+    if caption:
+        item["caption"] = stylish(caption)
+        if parse_mode:
+            item["parse_mode"] = parse_mode
+    return await _call(
+        "editMessageMedia",
+        chat_id=chat_id,
+        message_id=message_id,
+        media=item,
+        reply_markup=_rows_payload(rows),
+        timeout=90,
+    )
 
 
 async def edit_caption(chat_id: int, message_id: int, caption: str, rows, parse_mode: str | None = "HTML"):
@@ -110,7 +200,7 @@ async def send_video(chat_id: int, video: str, caption: str, rows, parse_mode: s
     payload = {
         "chat_id": chat_id,
         "video": video,
-        "caption": caption,
+        "caption": stylish(caption),
         "supports_streaming": True,
         "reply_markup": {"inline_keyboard": rows_to_json(rows)},
     }
@@ -128,8 +218,8 @@ async def send_photo(chat_id: int, photo_path: str, caption: str, rows, parse_mo
         return None
     data = {
         "chat_id": str(chat_id),
-        "caption": caption,
-        "reply_markup": __import__("json").dumps({"inline_keyboard": rows_to_json(rows)}),
+        "caption": stylish(caption),
+        "reply_markup": json.dumps({"inline_keyboard": rows_to_json(rows)}),
     }
     if parse_mode:
         data["parse_mode"] = parse_mode
