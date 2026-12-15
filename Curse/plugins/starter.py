@@ -52,10 +52,7 @@ def _sbtn(label, style=None, **kwargs):
 
 async def _edit_screen(message, text, rows, parse_mode="HTML"):
     """Edit a menu screen whether the current message carries a caption or text."""
-    try:
-        markup = InlineKeyboardMarkup(rows)
-    except TypeError:
-        markup = InlineKeyboardMarkup(getattr(rows, "inline_keyboard", rows))
+    markup = rows if isinstance(rows, InlineKeyboardMarkup) else InlineKeyboardMarkup(rows)
     rows = markup.inline_keyboard
 
     if await styled_ui.edit_caption(
