@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-from html import escape
 from pathlib import Path
 
 from pyrogram import filters
@@ -32,11 +31,7 @@ def _download(query: str, folder: str):
         "default_search": "ytsearch1",
         "max_filesize": MAX_BYTES,
         "nocheckcertificate": True,
-        "extractor_args": {"youtube": {"player_client": ["android", "web_safari"]}},
     }
-    cookies = os.environ.get("YT_COOKIES_FILE")
-    if cookies and os.path.exists(cookies):
-        options["cookiefile"] = cookies
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(query, download=True)
         if info and "entries" in info:
@@ -83,23 +78,14 @@ async def music(_, message):
             title=title,
             performer=performer,
             duration=int(duration or (info or {}).get("duration") or 0),
-            caption=f"🎵 <b>{escape(title)}</b>\n<blockquote>{escape(performer)}</blockquote>",
-            parse_mode="HTML",
+            caption=f"**{title}**\n{performer}",
         )
         await status.delete()
     except asyncio.TimeoutError:
         await status.edit_text("Download timed out. Try a shorter track or a direct link.")
     except Exception as exc:  # noqa: BLE001
         LOGGER.error("Music download failed for %r: %s", query, exc)
-        detail = str(exc)
-        if "Sign in to confirm" in detail or "bot" in detail.lower():
-            await status.edit_text(
-                "🎵 <b>YouTube blocked this download.</b>\n"
-                "<blockquote>The server IP needs YouTube cookies. "
-                "Ask the owner to set YT_COOKIES_FILE, or try a direct link later.</blockquote>"
-            )
-        else:
-            await status.edit_text("Download failed right now. Please try again later.")
+        await status.edit_text("Download failed right now. Please try again later.")
     finally:
         for item in Path(folder).glob("*"):
             try:

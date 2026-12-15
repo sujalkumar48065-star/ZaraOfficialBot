@@ -1,33 +1,22 @@
 """Google / Pinterest / Bing search and image search.
 
 Web search uses ``search-engine-parser`` first (the original integration) and
-falls back to Bing / DuckDuckGo Lite.  Image search keeps the original
-``sugoi`` provider and falls back to Pinterest / Bing HTML scraping.
-
-Image URLs are probed before a media group is sent: Telegram rejects an
-entire album when one URL is dead, so broken candidates are dropped and the
-rest are delivered one by one if needed.
+falls back to DuckDuckGo Lite when Google throttles us.  Image search keeps the
+original ``sugoi`` provider and falls back to Pinterest / Bing HTML scraping.
 """
 
 from __future__ import annotations
 
-import asyncio
+from traceback import format_exc
 
 from pyrogram import Client, filters
-from pyrogram.types import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    InputMediaPhoto,
-    Message,
-)
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Message
 from search_engine_parser.core.engines.google import Search as GoogleSearch
 from search_engine_parser.core.exceptions import NoResultsFound, NoResultsOrTrafficError
 
 from Curse import LOGGER, SUPPORT_CHANNEL
 from Curse import PREFIX_HANDLER as COMMAND_HANDLER
 from Curse.bot_class import app
-from Curse.utils.media_engine import image_search_url, probe_media, search_url
-from Curse.utils.presentation import button, media_caption, quote, safe
 from Curse.utils.web_search import (
     bing_images,
     bing_search,
@@ -37,11 +26,11 @@ from Curse.utils.web_search import (
 )
 
 gsearch = GoogleSearch()
-SEARCHING_TEXT = "🔎 Searching…"
+SEARCHING_TEXT = "sᴇᴀʀᴄʜɪɴɢ..."
 
 
 async def _web_results(query: str) -> list[tuple[str, str]]:
-    """Google first, Bing and DuckDuckGo as fallbacks."""
+    """Google first, DuckDuckGo as a fallback."""
     try:
         result = await gsearch.async_search(query)
         rows = [
@@ -68,154 +57,98 @@ async def _web_results(query: str) -> list[tuple[str, str]]:
 async def g_search(c: app, m: Message):
     split = m.text.split(None, 1)
     if len(split) == 1:
-        return await m.reply_text(
-            "🔎 <b>Give me something to search.</b>\n"
-            + quote("Example: /google python tutorials")
-        )
+        return await m.reply_text("Give me a query to search, e.g. /google python tutorials")
     to_del = await m.reply_text(SEARCHING_TEXT)
-    query = split[1].strip()
+    query = split[1]
     try:
         rows = await _web_results(query)
     except Exception as exc:  # noqa: BLE001
         await to_del.delete()
         LOGGER.error("Web search failed: %s", exc)
+        LOGGER.error(format_exc())
         return await m.reply_text(
-            "😿 <b>Search failed right now.</b>\n"
-            + quote(f"Please try again, or report it at @{SUPPORT_CHANNEL}")
+            f"Search failed right now.\nReport it at @{SUPPORT_CHANNEL}"
         )
     await to_del.delete()
-
     if not rows:
-        return await m.reply_text(
-            "🫧 <b>No results found.</b>\n" + quote(f"Nothing matched “{query}”.")
-        )
-
-    keyboard_rows = [
-        [InlineKeyboardButton(safe(title, 60) or url, url=url)] for title, url in rows
-    ]
-    keyboard_rows.append(
-        [
-            button("Google", url=search_url(query), style="primary"),
-            button("Images", url=image_search_url(query), style="success"),
+        return await m.reply_text("No result found for that query.")
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(title[:60], url=link)] for title, link in rows
         ]
     )
-    text = media_caption("✨ Web results", safe(query, 300))
     await m.reply_text(
-        text,
-        parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup(keyboard_rows),
+        f"Here are the results for **{query.upper()}**",
+        reply_markup=keyboard,
         disable_web_page_preview=True,
     )
-
-
-async def _valid_images(urls: list[str], need: int = 6) -> list[str]:
-    """Drop URLs that clearly return HTML/404 before asking Telegram to fetch."""
-    if not urls:
-        return []
-    urls = urls[: max(need, 8)]
-    verdicts = await asyncio.gather(*(probe_media(url) for url in urls))
-    valid = [url for url, verdict in zip(urls, verdicts) if verdict is not False]
-    return valid[:need]
-
-
-async def _send_images(client, message: Message, urls: list[str], query: str) -> bool:
-    valid = await _valid_images(urls)
-    if not valid:
-        await message.reply_text("😿 Couldn't find usable images for that query.")
-        return False
-
-    caption = media_caption("🖼️ Image results", safe(query, 300))
-    media = [
-        InputMediaPhoto(
-            media=url,
-            caption=caption if index == 0 else None,
-            parse_mode="HTML" if index == 0 else None,
-        )
-        for index, url in enumerate(valid)
-    ]
-    try:
-        await client.send_media_group(
-            chat_id=message.chat.id, media=media, reply_to_message_id=message.id
-        )
-        return True
-    except Exception as exc:  # noqa: BLE001 - one bad URL kills the whole album
-        LOGGER.warning("Image media group failed, retrying individually: %s", exc)
-
-    sent = 0
-    for index, url in enumerate(valid[:4]):
-        try:
-            await client.send_photo(
-                chat_id=message.chat.id,
-                photo=url,
-                caption=caption if index == 0 else None,
-                parse_mode="HTML" if index == 0 else None,
-                reply_to_message_id=message.id,
-            )
-            sent += 1
-        except Exception as exc:  # noqa: BLE001
-            LOGGER.warning("Image fallback failed: %s", exc)
-    if not sent:
-        await message.reply_text("😿 Couldn't load those images. Try another query.")
-    return bool(sent)
+    return
 
 
 @app.on_message(filters.command(["pinterest", "img"], COMMAND_HANDLER), group=19092)
 async def pinterest(_, message):
+    chat_id = message.chat.id
     try:
-        query = message.text.split(None, 1)[1].strip()
+        query = message.text.split(None, 1)[1]
     except IndexError:
-        return await message.reply_text("🖼️ Give me an image name to search.")
+        return await message.reply_text("Give me an image name to search.")
 
     search_message = await message.reply_text(SEARCHING_TEXT)
     try:
-        images = await pinterest_images(query, limit=8)
+        images = await pinterest_images(query, limit=6)
     except Exception as exc:  # noqa: BLE001
         LOGGER.warning("Pinterest search failed: %s", exc)
-        images = []
-    if not images:
-        try:
-            images = await bing_images(query, limit=8)
-        except Exception as exc:  # noqa: BLE001
-            LOGGER.warning("Bing image fallback failed: %s", exc)
-            images = []
+        images = await bing_images(query, limit=6)
 
     if not images:
-        return await search_message.edit_text("😿 Couldn't find images for that query.")
+        return await search_message.edit_text("Couldn't find images for that query.")
 
-    await search_message.delete()
-    await _send_images(_, message, images, query)
+    media = [InputMediaPhoto(media=url) for url in images]
+    try:
+        await search_message.delete()
+        await _.send_media_group(
+            chat_id=chat_id, media=media, reply_to_message_id=message.id
+        )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Pinterest media group failed: %s", exc)
+        await message.reply_text("Couldn't load those images. Try another query.")
 
 
 async def _send_image_results(_, message: Message, text: str, kind: str):
     search_message = await message.reply_text(SEARCHING_TEXT)
     try:
-        images = await sugoi_images(kind, text, limit=8)
+        images = await sugoi_images(kind, text, limit=7)
     except Exception as exc:  # noqa: BLE001
         LOGGER.warning("%s image search failed: %s", kind, exc)
         images = []
 
     if not images:
-        return await search_message.edit_text("😿 Couldn't find images for that query.")
+        return await search_message.edit_text("Couldn't find images for that query.")
 
-    await search_message.delete()
-    await _send_images(_, message, images, text)
+    media = [InputMediaPhoto(media=url) for url in images]
+    try:
+        await search_message.delete()
+        await message.reply_media_group(media=media)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Image media group failed: %s", exc)
+        await message.reply_text("Couldn't load those images. Try another query.")
 
 
 @app.on_message(filters.command(["bingimg", "bimg"], COMMAND_HANDLER), group=2424)
 async def bingimg_search(client: Client, message: Message):
     try:
-        text = message.text.split(None, 1)[1].strip()
+        text = message.text.split(None, 1)[1]
     except IndexError:
-        return await message.reply_text("🖼️ Provide me a query to search!")
+        return await message.reply_text("Provide me a query to search!")
     await _send_image_results(client, message, text, "bingimg")
 
 
 @app.on_message(filters.command(["googleimg", "gimg"], COMMAND_HANDLER), group=2525)
 async def googleimg_search(client: Client, message: Message):
     try:
-        text = message.text.split(None, 1)[1].strip()
+        text = message.text.split(None, 1)[1]
     except IndexError:
-        return await message.reply_text("🖼️ Provide me a query to search!")
+        return await message.reply_text("Provide me a query to search!")
     await _send_image_results(client, message, text, "googleimg")
 
 
@@ -238,7 +171,4 @@ __HELP__ = """
 
 **Example:**
 `/google Python tutorials`: returns the top 5 results.
-
-Results are shown as tappable buttons, with quick links to Google and Safe
-image search. Image albums skip broken URLs automatically.
 """

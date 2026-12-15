@@ -39,19 +39,6 @@ ALLOWED_REACTIONS = frozenset(
         "glomp",
         "cringe",
         "bully",
-        "love",
-        "crush",
-        "husbando",
-        "kitsune",
-        "feed",
-        "sleep",
-        "thumbsup",
-        "laugh",
-        "pout",
-        "blowkiss",
-        "think",
-        "spin",
-        "wag",
     }
 )
 

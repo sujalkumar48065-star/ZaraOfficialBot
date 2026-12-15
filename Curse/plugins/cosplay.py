@@ -1,98 +1,41 @@
-"""Dynamic cosplay photos with a clean presentation."""
-
-from __future__ import annotations
-
-from pyrogram import enums, filters
-from pyrogram.types import CallbackQuery, InlineKeyboardMarkup
+import httpx
+from pyrogram import filters
+from pyrogram.types import Message
 
 from Curse import LOGGER
 from Curse.bot_class import app
-from Curse.utils import styled_ui
-from Curse.utils.media_engine import choose_media, cosplay_candidates
-from Curse.utils.presentation import button, error_text, media_caption
 
-
-def _keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        [
-            [
-                button("Another", callback_data="cosplay_next", style="success"),
-                button("Close", callback_data="close_menu", style="danger"),
-            ]
-        ]
-    )
-
-
-def _caption() -> str:
-    return media_caption(
-        "🌸 Cosplay spotlight",
-        "A fresh cosplay photo, picked just for you",
-        "Tap Another for a different one",
-    )
-
-
-async def _send_cosplay(message) -> bool:
-    try:
-        await message.reply_chat_action(enums.ChatAction.UPLOAD_PHOTO)
-    except Exception:  # noqa: BLE001
-        pass
-    candidates = await cosplay_candidates(6)
-    if not candidates:
-        await message.reply_text(error_text("a cosplay photo"))
-        return False
-
-    for _ in range(3):
-        item = choose_media(candidates, message.chat.id, "cosplay")
-        if not item:
-            break
-        caption = _caption()
-        if await styled_ui.send_media(
-            message.chat.id,
-            item.kind,
-            item.url,
-            caption,
-            _keyboard().inline_keyboard,
-            reply_to=message.id,
-        ):
-            return True
-        try:
-            await message.reply_photo(
-                photo=item.url,
-                caption=caption,
-                parse_mode="HTML",
-                reply_markup=_keyboard(),
-            )
-            return True
-        except Exception as exc:  # noqa: BLE001 - try the next photo
-            LOGGER.warning("Cosplay photo failed: %s", exc)
-
-    await message.reply_text(error_text("a cosplay photo"))
-    return False
+COSPLAY_API = "https://black-bay.vercel.app/cosplay"
 
 
 @app.on_message(filters.command("cosplay"))
-async def cosplay(_, message):
-    await _send_cosplay(message)
-
-
-@app.on_callback_query(filters.regex(r"^cosplay_next$"))
-async def cosplay_next(_, query: CallbackQuery):
-    await query.answer("Finding another cosplay ✨")
-    sent = await _send_cosplay(query.message)
-    if sent:
-        try:
-            await query.message.delete()
-        except Exception:  # noqa: BLE001 - cleanup is best effort
-            pass
+async def cosplay(_, message: Message):
+    status = await message.reply("Finding a cosplay photo...")
+    try:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
+            response = await client.get(COSPLAY_API)
+        response.raise_for_status()
+        data = response.json()
+        photo_url = data.get("url") if isinstance(data, dict) else None
+        if not photo_url or not str(photo_url).startswith("http"):
+            return await status.edit_text("Couldn't find a cosplay photo right now.")
+        await message.reply_photo(
+            photo=photo_url,
+            caption="Cosplay photo \u2728",
+        )
+        await status.delete()
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("Cosplay fetch failed: %s", exc)
+        await status.edit_text(
+            "The cosplay service is unavailable right now. Please try again later."
+        )
 
 
 __PLUGIN__ = "Cosplay"
 __HELP__ = """
 **Cosplay**
 
-• `/cosplay` — fetch a fresh cosplay photo
+• `/cosplay` — fetch a random cosplay photo
 
-Photos come from a public SFW cosplay gallery. Every request returns a new
-photo and recent results are remembered so you don't see duplicates in a row.
-Use the Another button to keep browsing.
+Photos come from a public cosplay gallery.
 """

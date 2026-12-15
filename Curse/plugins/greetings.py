@@ -239,9 +239,9 @@ async def resetgb(_, m: Message):
     db = Greetings(m.chat.id)
     if m and not m.from_user:
         return
-    text = "🌙 Goodbye {first}.\nThanks for spending time here — come back soon!"
+    text = "Sad to see you leaving {first}.\nTake Care!"
     db.set_goodbye_text(text,None)
-    await m.reply_text("🌙 Goodbye message reset to the cute default.")
+    await m.reply_text("Ok Done!")
     return
 
 
@@ -250,9 +250,9 @@ async def resetwlcm(_, m: Message):
     db = Greetings(m.chat.id)
     if m and not m.from_user:
         return
-    text = "✨ Hey {first}, welcome to {chatname}!\n\nMake yourself at home — I'm happy you're here."
+    text = "Hey {first}, welcome to {chatname}!"
     db.set_welcome_text(text,None)
-    await m.reply_text("✨ Welcome message reset to the cute default.")
+    await m.reply_text("Done!")
     return
 
 
