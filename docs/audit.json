@@ -1,8 +1,8 @@
 {
   "plugins": 72,
-  "total_lines": 20663,
+  "total_lines": 20712,
   "commands": 315,
-  "handlers": 451,
+  "handlers": 454,
   "syntax_errors": [],
   "duplicate_commands": {},
   "stale_help_commands": {

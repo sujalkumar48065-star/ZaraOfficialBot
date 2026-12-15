@@ -85,6 +85,13 @@ class Config:
     PREFIX_HANDLER = _get_str("PREFIX_HANDLER", default="/ !").split()
     SUPPORT_GROUP = _get_telegram_username("SUPPORT_GROUP")
     SUPPORT_CHANNEL = _get_telegram_username("SUPPORT_CHANNEL")
+    SUPPORT_USERNAME = _get_telegram_username("ZARA_SUPPORT_USERNAME")
+    SUPPORT_INVITE = _get_str("ZARA_SUPPORT_INVITE", default="")
+    DEVELOPER_USERNAME = _get_telegram_username("ZARA_DEVELOPER_USERNAME") or _get_telegram_username(
+        "OWNER_USERNAME"
+    )
+    UPDATE_CHANNEL_URL = _get_str("ZARA_UPDATE_CHANNEL_URL", default="")
+    UPDATE_CHANNEL_LABEL = _get_str("ZARA_UPDATE_CHANNEL_LABEL", default="Updates")
     WORKERS = _get_int("WORKERS", default=8)
     TIME_ZONE = _get_str("TIME_ZONE", default="Asia/Kolkata")
     BOT_USERNAME = _get_str("BOT_USERNAME")

@@ -19,14 +19,19 @@ STYLES = ("primary", "success", "danger")
 
 
 def _style_for(button) -> str:
-    """Semantic colours: danger for closing, primary for paging, success otherwise."""
+    """Use an explicit per-button style, then fall back to semantic colours."""
+    explicit = getattr(button, "style", None)
+    if explicit in STYLES:
+        return explicit
     label = (button.text or "").strip().lower()
     data = (button.callback_data or "").lower()
     if any(word in label for word in ("back", "close", "cancel", "delete", "stop")) or any(
         word in data for word in ("close", "back", "cancel", "delete")
     ):
         return "danger"
-    if any(word in label for word in ("next", "prev", "more", "page")):
+    if any(word in label for word in ("next", "prev", "more", "page")) or any(
+        word in data for word in ("next", "prev", "more", "page")
+    ):
         return "primary"
     return "success"
 
@@ -83,6 +88,17 @@ async def edit_text(chat_id: int, message_id: int, text: str, rows, parse_mode: 
         "editMessageText",
         chat_id=chat_id,
         message_id=message_id,
+        text=text,
+        parse_mode=parse_mode,
+        disable_web_page_preview=True,
+        reply_markup={"inline_keyboard": rows_to_json(rows)},
+    )
+
+
+async def send_text(chat_id: int, text: str, rows, parse_mode: str | None = "HTML"):
+    return await _call(
+        "sendMessage",
+        chat_id=chat_id,
         text=text,
         parse_mode=parse_mode,
         disable_web_page_preview=True,

@@ -42,24 +42,56 @@ def _botapi_parse_mode(value):
     return None
 
 
+def _sbtn(label, style=None, **kwargs):
+    """Inline button with an explicit Bot API colour style."""
+    button = InlineKeyboardButton(smallcaps(label), **kwargs)
+    if style:
+        button.style = style
+    return button
+
+
+async def _edit_screen(message, text, rows, parse_mode="HTML"):
+    """Edit a menu screen whether the current message carries a caption or text."""
+    try:
+        markup = InlineKeyboardMarkup(rows)
+    except TypeError:
+        markup = InlineKeyboardMarkup(getattr(rows, "inline_keyboard", rows))
+    rows = markup.inline_keyboard
+
+    if await styled_ui.edit_caption(
+        message.chat.id, message.id, text, rows, parse_mode=parse_mode
+    ) is not None:
+        return True
+    if await styled_ui.edit_text(
+        message.chat.id, message.id, text, rows, parse_mode=parse_mode
+    ) is not None:
+        return True
+    try:
+        if getattr(message, "caption", None):
+            await message.edit_caption(text, reply_markup=markup, parse_mode=parse_mode)
+        else:
+            await message.edit_text(
+                text,
+                reply_markup=markup,
+                parse_mode=parse_mode,
+                disable_web_page_preview=True,
+            )
+        return True
+    except (MessageNotModified, BadRequest):
+        return False
+
+
 async def _reply_start_video(message, caption, reply_markup=None, parse_mode=None, quote=True):
-    """Send the start screen, degrading gracefully: photo -> video -> plain text."""
+    """Send the original animated start screen, degrading gracefully.
+
+    The anime video is the primary surface (as it was before the rebrand).
+    A photo and finally plain text are only fallbacks so /start never fails.
+    """
     rows = getattr(reply_markup, "inline_keyboard", None) or []
     caption = stylish(caption)
     api_mode = _botapi_parse_mode(parse_mode)
     start_image = Path(__file__).resolve().parents[2] / "assets" / "start.jpg"
 
-    if rows and start_image.exists():
-        sent = await styled_ui.send_photo(
-            message.chat.id,
-            str(start_image),
-            caption,
-            rows,
-            parse_mode=api_mode,
-            reply_to=message.id if quote else None,
-        )
-        if sent:
-            return sent
     if rows:
         sent = await styled_ui.send_video(
             message.chat.id,
@@ -71,16 +103,19 @@ async def _reply_start_video(message, caption, reply_markup=None, parse_mode=Non
         )
         if sent:
             return sent
+    if rows and start_image.exists():
+        sent = await styled_ui.send_photo(
+            message.chat.id,
+            str(start_image),
+            caption,
+            rows,
+            parse_mode=api_mode,
+            reply_to=message.id if quote else None,
+        )
+        if sent:
+            return sent
 
     try:
-        if start_image.exists():
-            return await message.reply_photo(
-                photo=str(start_image),
-                caption=caption,
-                reply_markup=reply_markup,
-                parse_mode=parse_mode,
-                quote=quote,
-            )
         return await message.reply_video(
             video=StartVideo,
             caption=caption,
@@ -90,22 +125,35 @@ async def _reply_start_video(message, caption, reply_markup=None, parse_mode=Non
             supports_streaming=True,
         )
     except Exception as exc:  # noqa: BLE001
-        LOGGER.warning("Start media failed, falling back to text: %s", exc)
-        return await message.reply_text(
-            caption,
-            reply_markup=reply_markup,
-            parse_mode=parse_mode,
-            quote=quote,
-            disable_web_page_preview=True,
-        )
+        LOGGER.warning("Start video failed, falling back to photo: %s", exc)
+
+    if start_image.exists():
+        try:
+            return await message.reply_photo(
+                photo=str(start_image),
+                caption=caption,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+                quote=quote,
+            )
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.warning("Start photo failed, falling back to text: %s", exc)
+
+    return await message.reply_text(
+        caption,
+        reply_markup=reply_markup,
+        parse_mode=parse_mode,
+        quote=quote,
+        disable_web_page_preview=True,
+    )
 
 
 def _back_close_markup(back_callback="start_back"):
     return InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton(smallcaps("Back"), callback_data=back_callback),
-                InlineKeyboardButton(smallcaps("Close"), callback_data="close_menu"),
+                _sbtn("Back", "danger", callback_data=back_callback),
+                _sbtn("Close", "danger", callback_data="close_menu"),
             ],
         ]
     )
@@ -115,8 +163,8 @@ def _module_help_markup(help_kb):
     rows = ikb(help_kb).inline_keyboard if help_kb else []
     rows.append(
         [
-            InlineKeyboardButton(smallcaps("Back"), callback_data="commands"),
-            InlineKeyboardButton(smallcaps("Close"), callback_data="close_menu"),
+            _sbtn("Back", "danger", callback_data="commands"),
+            _sbtn("Close", "danger", callback_data="close_menu"),
         ]
     )
     return InlineKeyboardMarkup(rows)
@@ -238,16 +286,28 @@ Don't forget to check out the About Me section below for all the cool stuff I ca
 
         keyboard = await gen_start_kb(q.message)
         rows = getattr(keyboard, "inline_keyboard", None) or []
-        if await styled_ui.edit_caption(
-            q.message.chat.id, q.message.id, stylish(cpt), rows
-        ) is None:
-            await q.edit_message_caption(
-                caption=stylish(cpt),
-                reply_markup=keyboard,
-            )
+        await _edit_screen(q.message, stylish(cpt), rows)
     except MessageNotModified:
         pass
     await q.answer()
+    return
+
+
+@app.on_callback_query(filters.regex("^chat_with_me$"))
+async def chat_with_me(c: app, q: CallbackQuery):
+    """Open a text-only conversation from the start menu."""
+    await q.answer()
+    try:
+        await q.message.delete()
+    except Exception:  # noqa: BLE001 - chat should open even if deletion fails
+        pass
+    await c.send_message(
+        q.message.chat.id,
+        smallcaps(
+            "Hello. Tell me, I'm listening. I'm talking to you.\n\n"
+            "Just type your message right here and I will answer."
+        ),
+    )
     return
 
 
@@ -262,14 +322,7 @@ Commands available:
     )
 
     rows = paginate_modules(0, HELP_COMMANDS, "help")
-    sent = await styled_ui.edit_caption(
-        q.message.chat.id, q.message.id, cpt, rows
-    )
-    if sent is None:
-        await q.edit_message_caption(
-            caption=cpt,
-            reply_markup=InlineKeyboardMarkup(rows),
-        )
+    await _edit_screen(q.message, cpt, rows)
     await q.answer()
     return
 
@@ -379,55 +432,39 @@ async def get_module_info(c: app, q: CallbackQuery):
     )
 
     help_kb = HELP_COMMANDS[f"plugins.{module}"]["buttons"]
-    try:
-      await q.edit_message_caption(
-          caption=help_msg,
-          parse_mode=enums.ParseMode.HTML,
-          reply_markup=_module_help_markup(help_kb),
-      )
-    except MediaCaptionTooLong:
-      await c.send_message(
-          chat_id=q.message.chat.id,
-          text=help_msg,
-          parse_mode=enums.ParseMode.HTML,
-          reply_markup=_module_help_markup(help_kb),
-      )
+    nav = _module_help_markup(help_kb).inline_keyboard
+    if len(help_msg) > 1024:
+        await styled_ui.send_text(q.message.chat.id, help_msg, nav)
+    else:
+        await _edit_screen(q.message, help_msg, nav)
     await q.answer()
     return
 
 @app.on_callback_query(filters.regex("^details$"))
 async def handle_details_callback(_, query: CallbackQuery):
     await query.answer()
-    await query.message.edit_caption(
-     smallcaps_html(f"""<a href='{_telegram_url(Config.BOT_USERNAME)}'>{Config.BOT_NAME}</a> is a powerful bot crafted for group management with useful extra features.
+    text = smallcaps_html(f"""<a href='{_telegram_url(Config.BOT_USERNAME)}'>{Config.BOT_NAME}</a> is a powerful bot crafted for group management with useful extra features.
 
 Built upon the solid foundation of Gojo,
 {Config.BOT_NAME} operates under the GNU General Public License v3.0.
 
 Got questions or need some help with the bot?
-Hop into the support chat. The help desk is always open."""),
-        reply_markup=InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(smallcaps("How to use me"), callback_data="how_to_use"),
-                ],
-                [
-                    InlineKeyboardButton(smallcaps("Ping"), callback_data="bot_curr_info"),
-                ],
-                [
-                    InlineKeyboardButton(smallcaps("Back"), callback_data="start_back"),
-                    InlineKeyboardButton(smallcaps("Close"), callback_data="close_menu"),
-                ],
-            ],
-        ),
-        parse_mode=enums.ParseMode.HTML,
-    )
+Hop into the support chat. The help desk is always open.""")
+    rows = [
+        [_sbtn("How to use me", "primary", callback_data="how_to_use")],
+        [_sbtn("Ping", "success", callback_data="bot_curr_info")],
+        [
+            _sbtn("Back", "danger", callback_data="start_back"),
+            _sbtn("Close", "danger", callback_data="close_menu"),
+        ],
+    ]
+    await _edit_screen(query.message, text, rows)
+
 
 @app.on_callback_query(filters.regex("^how_to_use$"))
 async def handle_how_to_use_callback(_, query: CallbackQuery):
     await query.answer()
-    await query.message.edit_caption(
-     smallcaps_html(f"""Hey there. My name is {Config.BOT_NAME}. Click on help to know my commands.
+    text = smallcaps_html(f"""Hey there. My name is {Config.BOT_NAME}. Click on help to know my commands.
 
 I'm here to make your group management fun and easy! I have lots of handy features, such as flood control, a warning system, a note keeping system, and even replies on predetermined filters.
 
@@ -436,19 +473,21 @@ Join the updates channel to keep yourself updated about me.
 Any issues or need help related to me? Come visit us in support chat.
 
 You Can Know More About Me By Clicking The Below Buttons.
-        """),
-        reply_markup=InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(smallcaps("Add me to your group"), url=_telegram_url(Config.BOT_USERNAME, "?startgroup=new")),
-                ],
-                [
-                    InlineKeyboardButton(smallcaps("Back"), callback_data="start_back"),
-                    InlineKeyboardButton(smallcaps("Close"), callback_data="close_menu"),
-                ],
-            ],
-        ),
-    )
+        """)
+    rows = [
+        [
+            _sbtn(
+                "Add me to your group",
+                "success",
+                url=_telegram_url(Config.BOT_USERNAME, "?startgroup=new"),
+            )
+        ],
+        [
+            _sbtn("Back", "danger", callback_data="start_back"),
+            _sbtn("Close", "danger", callback_data="close_menu"),
+        ],
+    ]
+    await _edit_screen(query.message, text, rows)
 
 @app.on_callback_query(filters.regex(r"help_(.*?)"))
 async def help_button(_,query):
@@ -464,10 +503,7 @@ Commands available."""
         if back_match:
             page = int(back_match.group(1) or 0)
             rows = paginate_modules(page, HELP_COMMANDS, "help")
-            if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
-                await query.message.edit_caption(
-                    HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
-                )
+            await _edit_screen(query.message, HELP_STRINGS, rows)
         elif mod_match:
             page = int(mod_match.group(1))
             module = mod_match.group(2)
@@ -480,26 +516,22 @@ Commands available."""
                 f"<b>{header}</b>\n<blockquote>{body}</blockquote>"
             )
             nav = _back_close_markup(f"help_back({page})")
-            if await styled_ui.edit_caption(
-                query.message.chat.id, query.message.id, text, nav.inline_keyboard
-            ) is None:
-                await query.message.edit_caption(text, reply_markup=nav)
+            if len(text) > 1024:
+                await styled_ui.send_text(
+                    query.message.chat.id, text, nav.inline_keyboard
+                )
+            else:
+                await _edit_screen(query.message, text, nav.inline_keyboard)
 
         elif prev_match:
             curr_page = int(prev_match.group(1))
             rows = paginate_modules(curr_page - 1, HELP_COMMANDS, "help")
-            if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
-                await query.message.edit_caption(
-                    HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
-                )
+            await _edit_screen(query.message, HELP_STRINGS, rows)
 
         elif next_match:
             next_page = int(next_match.group(1))
             rows = paginate_modules(next_page + 1, HELP_COMMANDS, "help")
-            if await styled_ui.edit_caption(query.message.chat.id, query.message.id, HELP_STRINGS, rows) is None:
-                await query.message.edit_caption(
-                    HELP_STRINGS, reply_markup=InlineKeyboardMarkup(rows)
-                )
+            await _edit_screen(query.message, HELP_STRINGS, rows)
 
         await query.answer()
         return

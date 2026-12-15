@@ -29,6 +29,10 @@ def _patch(cls, name, field, position=None):
 
     @wraps(original)
     async def wrapper(self, *args, **kwargs):
+        # ``_zara_raw`` lets deliberate text (for example the font preview)
+        # bypass the global small-caps conversion while keeping the same call.
+        if kwargs.pop("_zara_raw", False):
+            return await original(self, *args, **kwargs)
         if field in kwargs:
             kwargs[field] = _apply(kwargs[field])
         elif position is not None and len(args) > position:

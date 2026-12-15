@@ -76,3 +76,12 @@ def test_last_page_can_be_shorter():
 def test_empty_module_list_still_has_back():
     rows = paginate.paginate_modules(0, {}, "help")
     assert rows[0][0].callback_data == "help_back(0)"
+    assert rows[0][0].style == "danger"
+
+
+def test_help_palette_is_designed_not_all_green():
+    rows = paginate.paginate_modules(0, _modules(30), "help")
+    module_styles = {button.style for row in rows[:-1] for button in row}
+    nav_styles = [button.style for button in rows[-1]]
+    assert module_styles == {"primary"}
+    assert nav_styles == ["success", "danger", "success"]

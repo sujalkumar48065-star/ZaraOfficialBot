@@ -43,13 +43,21 @@ async def style_buttons(c, m, cb=False):
             InlineKeyboardButton("H̆̈ă̈p̆̈p̆̈y̆̈", callback_data="style+happy"),
             InlineKeyboardButton("S̑̈ȃ̈d̑̈", callback_data="style+sad"),
         ],
-        [InlineKeyboardButton("ɴᴇxᴛ ", callback_data="nxt")],
+        [InlineKeyboardButton("ɴᴇxᴛ ➻", callback_data="nxt")],
     ]
     if not cb:
+        parts = (m.text or "").split(None, 1)
+        if len(parts) < 2 or not parts[1].strip():
+            await m.reply_text(
+                "Usage: `/font <text>` (or reply to a message with `/font`).",
+                quote=True,
+            )
+            return
         await m.reply_text(
-            text=m.text.split(None, 1)[1],
+            text=parts[1],
             reply_markup=InlineKeyboardMarkup(buttons),
             quote=True,
+            _zara_raw=True,
         )
     else:
         await m.answer()
@@ -61,7 +69,7 @@ async def nxt(c, m):
     if m.data == "nxt":
         buttons = [
             [
-                InlineKeyboardButton("       ", callback_data="style+special"),
+                InlineKeyboardButton("🇸 🇵 🇪 🇨 🇮 🇦 🇱", callback_data="style+special"),
                 InlineKeyboardButton("🅂🅀🅄🄰🅁🄴🅂", callback_data="style+squares"),
                 InlineKeyboardButton(
                     "🆂︎🆀︎🆄︎🅰︎🆁︎🅴︎🆂︎", callback_data="style+squares_bold"
@@ -113,8 +121,8 @@ async def neko_back(c, m):
 
 @app.on_callback_query(filters.regex("^style"))
 async def style(c, m):
-    await m.answer()
-    cmd, style = m.data.split("+")
+    _, _, style = m.data.partition("+")
+    cls = None
 
     if style == "typewriter":
         cls = Fonts.typewriter
@@ -194,17 +202,29 @@ async def style(c, m):
         cls = Fonts.strike
     if style == "frozen":
         cls = Fonts.frozen
-    new_text = cls(m.message.reply_to_message.text.split(None, 1)[1])
+
+    replied = m.message.reply_to_message
+    source = (replied.text or "") if replied else ""
+    parts = source.split(None, 1)
+    if cls is None or len(parts) < 2 or not parts[1].strip():
+        await m.answer(
+            "Reply to a message or use `/font <text>` first.", show_alert=True
+        )
+        return
+    new_text = cls(parts[1])
     try:
-        await m.message.edit_text(new_text, reply_markup=m.message.reply_markup)
-    except:
+        await m.message.edit_text(
+            new_text, reply_markup=m.message.reply_markup, _zara_raw=True
+        )
+    except Exception:
         pass
+    await m.answer()
 
 __PLUGIN__ = "Fonts"
 
 __HELP__ = """
 
- `/font` or `/fonts` <text> : Choose a font style for the text.
+➻ `/font` or `/fonts` <text> : Choose a font style for the text.
 
 """
 

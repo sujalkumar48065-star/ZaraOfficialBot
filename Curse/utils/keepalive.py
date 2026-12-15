@@ -52,7 +52,15 @@ async def self_ping_loop() -> None:
     url = (os.getenv("RENDER_EXTERNAL_URL") or os.getenv("ZARA_SELF_PING_URL") or "").strip()
     if not url:
         return
-    interval = max(60, int(os.getenv("SELF_PING_INTERVAL", "300")))
+    raw_interval = (
+        os.getenv("ZARA_SELF_PING_INTERVAL")
+        or os.getenv("SELF_PING_INTERVAL")
+        or "300"
+    )
+    try:
+        interval = max(60, int(raw_interval))
+    except ValueError:
+        interval = 300
     async with httpx.AsyncClient(timeout=20) as client:
         while True:
             await asyncio.sleep(interval)

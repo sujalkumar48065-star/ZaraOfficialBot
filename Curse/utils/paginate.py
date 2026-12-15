@@ -45,23 +45,33 @@ def paginate_modules(
         )
         for x in window
     ]
+    # Calm, deliberate palette: modules are blue, paging is green and only
+    # destructive navigation is red.
+    for module in modules:
+        module.style = "primary"
 
     rows_of_modules = [
         modules[i : i + button_horizontally]
         for i in range(0, len(modules), button_horizontally)
     ]
 
-    nav_row = [
-        EqInlineKeyboardButton(
-            smallcaps("Prev"), callback_data=f"{prefix}_prev({modulo_page})"
-        ),
-        EqInlineKeyboardButton(smallcaps("Back"), callback_data="start_back"),
-        EqInlineKeyboardButton(
-            smallcaps("Next"), callback_data=f"{prefix}_next({modulo_page})"
-        ),
-    ]
+    prev_btn = EqInlineKeyboardButton(
+        smallcaps("Prev"), callback_data=f"{prefix}_prev({modulo_page})"
+    )
+    prev_btn.style = "success"
+    back_btn = EqInlineKeyboardButton(smallcaps("Back"), callback_data="start_back")
+    back_btn.style = "danger"
+    next_btn = EqInlineKeyboardButton(
+        smallcaps("Next"), callback_data=f"{prefix}_next({modulo_page})"
+    )
+    next_btn.style = "success"
+    nav_row = [prev_btn, back_btn, next_btn]
 
     if not rows_of_modules:
-        return [[EqInlineKeyboardButton(smallcaps("Back"), callback_data=f"{prefix}_back(0)")]]
+        back_only = EqInlineKeyboardButton(
+            smallcaps("Back"), callback_data=f"{prefix}_back(0)"
+        )
+        back_only.style = "danger"
+        return [[back_only]]
 
     return rows_of_modules + [nav_row]

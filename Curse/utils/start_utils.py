@@ -3,7 +3,12 @@ from secrets import choice
 from traceback import format_exc
 
 from pyrogram.errors import RPCError
-from pyrogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from pyrogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
 from Curse import HELP_COMMANDS, LOGGER
 from Curse.bot_class import app
@@ -31,6 +36,49 @@ def _telegram_url(username, query=""):
     return f"https://t.me/{username}{query}" if username else "https://t.me/"
 
 
+def _external_url(value):
+    """Return an http(s) URL unchanged, otherwise turn a username into a t.me link."""
+    value = (value or "").strip()
+    if value.startswith(("https://", "http://")):
+        return value
+    return _telegram_url(value)
+
+
+def _support_url():
+    target = (
+        getattr(Config, "SUPPORT_INVITE", "")
+        or getattr(Config, "SUPPORT_USERNAME", "")
+        or Config.SUPPORT_GROUP
+    )
+    return _external_url(target)
+
+
+def _updates_url():
+    target = getattr(Config, "UPDATE_CHANNEL_URL", "") or Config.SUPPORT_CHANNEL
+    return _external_url(target)
+
+
+def _developer_url():
+    target = (
+        getattr(Config, "DEVELOPER_USERNAME", "")
+        or getattr(Config, "owner_username", "")
+        or Config.SUPPORT_GROUP
+    )
+    return _external_url(target)
+
+
+def _start_button(label, *, callback=None, url=None, style=None):
+    """Build one start-menu button and attach the Bot API colour style."""
+    text = smallcaps(label)
+    if callback is not None:
+        button = InlineKeyboardButton(text, callback_data=callback)
+    else:
+        button = InlineKeyboardButton(text, url=_external_url(url))
+    if style:
+        button.style = style
+    return button
+
+
 async def gen_cmds_kb(m: Message or CallbackQuery):
     """Generate the keyboard"""
     if isinstance(m, CallbackQuery):
@@ -43,24 +91,38 @@ async def gen_cmds_kb(m: Message or CallbackQuery):
 
 
 async def gen_start_kb(q: Message or CallbackQuery):
-    """Generate keyboard with start menu options."""
-    return ikb(
+    """Generate keyboard with start menu options.
+
+    The colours are a deliberate mix: green for friendly actions, blue for
+    navigation/information and red only for destructive buttons (which live on
+    the sub-screens).  The bot API supports only primary/success/danger, so
+    every row is balanced between those instead of painting everything green.
+    """
+    add_url = _telegram_url(Config.BOT_USERNAME, "?startgroup=new")
+    return InlineKeyboardMarkup(
         [
             [
-                (
-                    smallcaps("Add me to your group"),
-                    _telegram_url(Config.BOT_USERNAME, "?startgroup=new"),
-                    "url",
-                )
+                _start_button(
+                    "Chat with me", callback="chat_with_me", style="success"
+                ),
             ],
             [
-                (smallcaps("Help"), "commands"),
+                _start_button("Help & Commands", callback="commands", style="primary"),
+                _start_button("Add me to a group", url=add_url, style="success"),
             ],
             [
-                (smallcaps("Support"), _telegram_url(Config.SUPPORT_GROUP), "url"),
-                (smallcaps("Channel"), _telegram_url(Config.SUPPORT_CHANNEL), "url"),
+                _start_button("Support", url=_support_url(), style="success"),
+                _start_button(
+                    getattr(Config, "UPDATE_CHANNEL_LABEL", "") or "Updates",
+                    url=_updates_url(),
+                    style="primary",
+                ),
             ],
-        ],
+            [
+                _start_button("Developer", url=_developer_url(), style="primary"),
+                _start_button("About Me", callback="details", style="success"),
+            ],
+        ]
     )
 
 
