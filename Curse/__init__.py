@@ -83,7 +83,7 @@ if Config.GENIUS_API_TOKEN:
     genius_lyrics.verbose = False
     LOGGER.info("Client setup complete")
 else:
-    LOGGER.error("Genius API token not found; lyrics command will not work")
+    LOGGER.info("Genius lyrics disabled (no token configured)")
     is_genius_lyrics = False
     genius_lyrics = None
 

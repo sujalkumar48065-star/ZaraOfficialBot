@@ -729,6 +729,28 @@ def fallback_reply(text: str, language: str = "auto") -> str:
     return "acha? aur bata 😊" if not english else "ohh okay, tell me more 😊"
 
 
+def _retry_delay(exc: Exception | None, default: float = 3.0) -> float:
+    """Seconds to wait before retrying after a provider rate-limit (429).
+
+    Groq replies like "...try again in 17.9625s"; honour that window
+    (clamped) instead of retrying almost immediately and failing again.
+    """
+    response = getattr(exc, "response", None)
+    body = ""
+    if response is not None:
+        try:
+            body = response.text or ""
+        except Exception:  # noqa: BLE001 - error body is best effort
+            body = ""
+    match = re.search(r"try again in\s+([\d.]+)\s*s", body, re.I)
+    if match:
+        try:
+            return min(max(float(match.group(1)) + 0.5, 2.0), 20.0)
+        except ValueError:
+            pass
+    return default
+
+
 async def generate_reply(
     *,
     text: str,
@@ -776,7 +798,7 @@ async def generate_reply(
     last_error: Exception | None = None
     candidates = _provider_candidates()
     try:
-        async with asyncio.timeout(22):
+        async with asyncio.timeout(45):
             for attempt in range(2):
                 for provider, endpoint, key, model in candidates:
                     try:
@@ -796,7 +818,10 @@ async def generate_reply(
                         last_error = exc
                         log.warning("%s chat provider failed: %s", provider, type(exc).__name__)
                 if attempt == 0:
-                    await asyncio.sleep(1.5)
+                    # Respect the provider's own rate-limit window (Groq 429
+                    # says "try again in Xs"); a fixed 1.5s retry just fails
+                    # again and the user gets silence.
+                    await asyncio.sleep(_retry_delay(last_error))
     except TimeoutError:
         log.warning("AI reply timed out; using local fallback")
     if last_error:
