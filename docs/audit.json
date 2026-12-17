@@ -1,8 +1,8 @@
 {
-  "plugins": 72,
-  "total_lines": 21237,
-  "commands": 315,
-  "handlers": 456,
+  "plugins": 73,
+  "total_lines": 21878,
+  "commands": 316,
+  "handlers": 478,
   "syntax_errors": [],
   "duplicate_commands": {},
   "stale_help_commands": {
@@ -124,6 +124,9 @@
     ],
     "rmblacklist": [
       "blacklist.py"
+    ],
+    "bulkrequest": [
+      "bulk_approval.py"
     ],
     "cleandb": [
       "devs.py"
@@ -257,6 +260,7 @@
   },
   "plugins_without_help": [
     "bcast.py",
+    "bulk_approval.py",
     "bye.py",
     "devs.py",
     "fcast.py",

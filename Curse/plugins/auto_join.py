@@ -12,8 +12,16 @@ from pyrogram.types import (
 from Curse import LOGGER
 from Curse.bot_class import app
 from Curse.database.autojoin_db import AUTOJOIN
+from Curse.database.bulkapproval_db import BulkPending
 from Curse.supports import get_support_staff
 from Curse.utils.custom_filters import admin_filter, auto_join_filter, command
+
+
+def _clear_bulk_pending(chat_id, user_id):
+    try:
+        BulkPending().remove(chat_id, user_id)
+    except Exception as ef:
+        LOGGER.error("Bulk approval pending sync failed: %s", ef)
 
 
 async def start_bot_markup(client):
@@ -116,6 +124,7 @@ async def join_request_handler(c: app, j: ChatJoinRequest):
     if join_type == "auto" or user in SUPPORT_STAFF:
         try:
             await c.approve_chat_join_request(chat, user)
+            _clear_bulk_pending(chat, user)
             await c.send_message(chat, f" {userr.mention} has entered through the magical gates.")
             try:
                 await c.send_message(
@@ -174,6 +183,7 @@ async def accept_decline_request(c: app, q: CallbackQuery):
     if action == "accept":
         try:
             await c.approve_chat_join_request(chat, target_user)
+            _clear_bulk_pending(chat, target_user)
             await q.answer(f" Passage granted to {userr.mention if userr else target_user}", show_alert=True)
             await q.edit_message_text(f" {userr.mention if userr else target_user} has entered the realm.")
             try:
@@ -195,6 +205,7 @@ async def accept_decline_request(c: app, q: CallbackQuery):
     elif action == "decline":
         try:
             await c.decline_chat_join_request(chat, target_user)
+            _clear_bulk_pending(chat, target_user)
             await q.answer(" Entry denied by the magical council.", show_alert=True)
             await q.edit_message_text(" Request denied. The gates remain closed.")
         except Exception as ef:
