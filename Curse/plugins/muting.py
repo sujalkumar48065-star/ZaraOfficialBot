@@ -5,8 +5,11 @@ from pyrogram import filters
 from pyrogram import enums
 from pyrogram.errors import (
     ChatAdminRequired,
+    FloodWait,
+    PeerIdInvalid,
     RightForbidden,
     RPCError,
+    UserAdminInvalid,
     UserNotParticipant,
 )
 from pyrogram.filters import regex
@@ -130,16 +133,27 @@ async def tmute_usr(c: app, m: Message):
     except ChatAdminRequired:
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
     except UserNotParticipant:
         await m.reply_text("How can I mute a user who is not a part of this chat?")
-    except RPCError as ef:
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -242,16 +256,27 @@ async def dtmute_usr(c: app, m: Message):
     except ChatAdminRequired:
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
     except UserNotParticipant:
         await m.reply_text("How can I mute a user who is not a part of this chat?")
-    except RPCError as ef:
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -326,16 +351,27 @@ async def stmute_usr(c: app, m: Message):
     except ChatAdminRequired:
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
     except UserNotParticipant:
         await m.reply_text("How can I mute a user who is not a part of this chat?")
-    except RPCError as ef:
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -422,16 +458,27 @@ async def mute_usr(c: app, m: Message):
     except ChatAdminRequired:
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
     except UserNotParticipant:
         await m.reply_text("How can I mute a user who is not a part of this chat?")
-    except RPCError as ef:
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -486,16 +533,27 @@ async def smute_usr(c: app, m: Message):
     except ChatAdminRequired:
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
     except UserNotParticipant:
         await m.reply_text("How can I mute a user who is not a part of this chat?")
-    except RPCError as ef:
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -580,16 +638,27 @@ async def dmute_usr(c: app, m: Message):
     except ChatAdminRequired:
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
     except UserNotParticipant:
         await m.reply_text("How can I mute a user who is not a part of this chat?")
-    except RPCError as ef:
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -632,14 +701,25 @@ async def unmute_usr(c: app, m: Message):
     except UserNotParticipant:
         await m.reply_text("How can I unmute a user who is not a part of this chat?")
     except RightForbidden:
-        await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+        await m.reply_text(text="I don't have enough rights to perform this action on this user.")
+    except PeerIdInvalid:
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            "I have not seen this user yet...!\nMind forwarding one of their message so I can recognize them?"
         )
-        LOGGER.error(ef)
+    except UserAdminInvalid:
+        await m.reply_text(
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
+        )
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -665,8 +745,23 @@ async def unmutebutton(c: app, q: CallbackQuery):
     whoo = await c.get_users(user_id)
     try:
         await q.message.chat.unban_member(user_id)
+    except UserAdminInvalid:
+        await q.answer(
+            "I cannot perform this action on an administrator or the group owner.",
+            show_alert=True,
+        )
+        return
+    except FloodWait as fw:
+        await q.answer(
+            f"I need to wait {fw.value} seconds before I can do that.",
+            show_alert=True,
+        )
+        return
     except RPCError as e:
-        await q.message.edit_text(f"Error: {e}")
+        LOGGER.error("Unmute button action failed: %s", e, exc_info=True)
+        await q.message.edit_text(
+            "Something went wrong while performing that action. Please try again later."
+        )
         return
     await q.message.edit_text(f"{q.from_user.mention} unmuted {whoo.mention}!")
     return

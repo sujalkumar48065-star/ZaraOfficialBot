@@ -5,6 +5,7 @@ from pyrogram import enums
 from pyrogram import filters
 from pyrogram.errors import (
     ChatAdminRequired,
+    FloodWait,
     PeerIdInvalid,
     RightForbidden,
     RPCError,
@@ -146,20 +147,20 @@ async def tban_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            (
-                f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
-            )
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -236,18 +237,20 @@ async def stban_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -359,18 +362,20 @@ async def dtban_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -457,18 +462,20 @@ async def kick_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -525,18 +532,20 @@ async def skick_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to kick this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -637,18 +646,20 @@ async def dkick_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to kick this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -705,14 +716,16 @@ async def unban_usr(c: app, m: Message):
         await m.reply_text(text="I'm not admin or I don't have rights.")
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to unban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
 
     return
 
@@ -773,18 +786,20 @@ async def sban_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -877,18 +892,20 @@ async def dban_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -991,18 +1008,20 @@ async def ban_usr(c: app, m: Message):
         )
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
         )
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to ban this user.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"""Some error occured, report it using `/bug`
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text=f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Moderation action failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Something went wrong while performing that action. Please try again later."
+        )
     return
 
 
@@ -1029,8 +1048,23 @@ async def unbanbutton(c: app, q: CallbackQuery):
     doneto = whoo.first_name if whoo.first_name else whoo.title
     try:
         await q.message.chat.unban_member(user_id)
+    except UserAdminInvalid:
+        await q.answer(
+            "I cannot perform this action on an administrator or the group owner.",
+            show_alert=True,
+        )
+        return
+    except FloodWait as fw:
+        await q.answer(
+            f"I need to wait {fw.value} seconds before I can do that.",
+            show_alert=True,
+        )
+        return
     except RPCError as e:
-        await q.message.edit_text(f"Error: {e}")
+        LOGGER.error("Unban button action failed: %s", e, exc_info=True)
+        await q.message.edit_text(
+            "Something went wrong while performing that action. Please try again later."
+        )
         return
     await q.message.edit_text(f"{q.from_user.mention} unbanned {doneto}!")
     return

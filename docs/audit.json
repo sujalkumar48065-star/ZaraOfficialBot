@@ -1,6 +1,6 @@
 {
   "plugins": 72,
-  "total_lines": 20744,
+  "total_lines": 20876,
   "commands": 315,
   "handlers": 454,
   "syntax_errors": [],
@@ -359,8 +359,8 @@
     "https://www.animefillerlist.com/shows": 1,
     "https://www.animefillerlist.com/shows/": 1,
     "https://youtu.be/{data[": 1,
-    "https://api-inference.huggingface.co/models/Falconsai/nsfw_image_detection": 1,
     "https://api.sightengine.com/1.0/check.json": 1,
+    "https://router.huggingface.co/hf-inference/models/Falconsai/nsfw_image_detection": 1,
     "https://t.me/{bot.username}?start=start": 1,
     "https://graph.org/file/8e4d7e3213ab240f9df0b.mp4": 2,
     "https://catbox.moe/user/api.php": 2,

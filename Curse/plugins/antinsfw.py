@@ -105,7 +105,7 @@ async def _scan_bytes(image: bytes) -> bool | None:
         headers = {"Authorization": f"Bearer {HF_TOKEN}"}
         async with httpx.AsyncClient(timeout=60) as client:
             response = await client.post(
-                "https://api-inference.huggingface.co/models/Falconsai/nsfw_image_detection",
+                "https://router.huggingface.co/hf-inference/models/Falconsai/nsfw_image_detection",
                 headers=headers,
                 content=image,
             )
@@ -181,7 +181,10 @@ async def nsfw_scan_command(_, message):
     try:
         nsfw = await _scan_bytes(image)
     except Exception as exc:  # noqa: BLE001
-        return await message.reply_text(f"Scan failed: {exc}")
+        LOGGER.warning("NSFW scan failed: %s", exc, exc_info=True)
+        return await message.reply_text(
+            "The scanner service is unavailable right now. Please try again later."
+        )
     if nsfw is None:
         return await message.reply_text("Scanner could not understand the provider response.")
     await message.reply_text("NSFW" if nsfw else "Safe")
