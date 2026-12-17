@@ -1,8 +1,8 @@
 {
   "plugins": 72,
-  "total_lines": 20876,
+  "total_lines": 21237,
   "commands": 315,
-  "handlers": 454,
+  "handlers": 456,
   "syntax_errors": [],
   "duplicate_commands": {},
   "stale_help_commands": {
@@ -366,7 +366,7 @@
     "https://catbox.moe/user/api.php": 2,
     "https://black-bay.vercel.app/cosplay": 1,
     "https://telegra.ph/file/e458d20773173645b795a-c9c15cf9964bd72681.jpg": 1,
-    "https://api.urbandictionary.com/v0/define?term={text}": 1,
+    "https://api.urbandictionary.com/v0/define": 1,
     "https://api.github.com/users/{username}": 1,
     "https://graph.org/file/4148eee2228b6932b87d8.mp4": 2,
     "https://api.mymemory.translated.net/get": 1,
