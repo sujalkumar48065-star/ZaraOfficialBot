@@ -58,7 +58,8 @@ async def extract_user(c: app, m: Message) -> Tuple[int, str, str]:
                             user_r = await c.resolve_peer(user_found)
                             user = await c.get_users(user_r.user_id)
                         except Exception as ef:
-                            return await m.reply_text(f"User not found ! Error: {ef}")
+                            LOGGER.error("User lookup failed: %s", ef, exc_info=True)
+                            return await m.reply_text("User not found!")
                     user_id = user.id
                     user_first_name = user.first_name
                     user_name = user.username
@@ -94,10 +95,11 @@ async def extract_user(c: app, m: Message) -> Tuple[int, str, str]:
                         user = await c.get_users(user_id)
                     except Exception as ef:
                         try:
-                            user_r = await c.resolve_peer(user_found)
+                            user_r = await c.resolve_peer(user_id)
                             user = await c.get_users(user_r.user_id)
                         except Exception as ef:
-                            return await m.reply_text(f"User not found ! Error: {ef}")
+                            LOGGER.error("User lookup failed: %s", ef, exc_info=True)
+                            return await m.reply_text("User not found!")
                     user_first_name = user.first_name
                     user_name = user.username
                     LOGGER.error(ef)

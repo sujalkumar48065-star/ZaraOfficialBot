@@ -274,8 +274,8 @@ async def view_locks(_, m: Message):
             await chkmsg.edit_text(permission_view_str)
 
         except RPCError as e_f:
+            LOGGER.error("Lock view failed: %s", e_f, exc_info=True)
             await chkmsg.edit_text(text="Something went wrong!")
-            await m.reply_text(e_f)
     return
 
 

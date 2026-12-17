@@ -4,8 +4,7 @@ from pyrogram.enums import ChatType
 from pyrogram.types import Message
 from pyrogram.enums import ChatMemberStatus
 
-from Curse import BOT_ID
-from Curse.bot_class import app
+from Curse import BOT_ID, LOGGER
 from Curse.supports import get_support_staff
 
 SUPPORT_STAFF = get_support_staff()
@@ -34,12 +33,12 @@ COMMANDERS = [ChatMemberStatus.ADMINISTRATOR,ChatMemberStatus.OWNER]
 
 
 
-async def user_has_permission(chat_title : str, chat_id: int, user_id: int, permission: str,bot=True) -> tuple[bool, str]:
+async def user_has_permission(client: Client, chat_title : str, chat_id: int, user_id: int, permission: str,bot=True) -> tuple[bool, str]:
     try:
         if user_id in SUPPORT_STAFF:
             have_permission = True
         else:
-            chat_member = await app.get_chat_member(chat_id, user_id)
+            chat_member = await client.get_chat_member(chat_id, user_id)
             chat_permissions = chat_member.privileges
             if permission == "can_delete_messages":
                 have_permission = chat_permissions.can_delete_messages
@@ -65,7 +64,7 @@ async def user_has_permission(chat_title : str, chat_id: int, user_id: int, perm
                 have_permission = False
 
     except Exception as e:
-        print(e)
+        LOGGER.error("Permission check failed: %s", e, exc_info=True)
         have_permission = False
 
     if not have_permission:

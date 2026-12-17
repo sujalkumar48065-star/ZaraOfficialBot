@@ -4,13 +4,15 @@ from contextlib import suppress
 from pyrogram import filters
 from pyrogram.types import Message
 
+from Curse import LOGGER
 from Curse.bot_class import app
 
 async def _dl_media(client, msg, status):
     try:
         return await client.download_media(msg)
     except Exception as e:
-        await status.edit(f" Download error: `{e}`")
+        LOGGER.error("Download failed: %s", e, exc_info=True)
+        await status.edit(" Download failed. Please try again later.")
         return None
 
 async def _cleanup(path):
@@ -36,7 +38,8 @@ async def envs_upload(c, m: Message):
                 await status.edit(f" {r.text.strip()}")
                 await _cleanup(fp)
         except Exception as e:
-            await status.edit(f" envs.sh error: `{e}`")
+            LOGGER.error("envs.sh upload failed: %s", e, exc_info=True)
+            await status.edit(" Upload failed. Please try again later.")
 
 
 __PLUGIN__ = "File Host"

@@ -32,8 +32,10 @@ async def fun_shout(_, m: Message):
         await m.reply_text(msg, parse_mode=enums.ParseMode.MARKDOWN)
         LOGGER.info(f"{m.from_user.id} shouted in {m.chat.id}")
         return
-    except MessageTooLong as e:
-        await m.reply_text(f"Error: {e}")
+    except MessageTooLong:
+        await m.reply_text(
+            "That message is too long to send. Please shorten it and try again."
+        )
         return
 
 

@@ -1,6 +1,6 @@
 import requests
 from Curse.bot_class import app
-from Curse import SUPPORT_GROUP
+from Curse import LOGGER, SUPPORT_GROUP
 from pyrogram import filters,enums
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -12,7 +12,17 @@ async def _github(_, message):
 
     username = message.text.split(None,1)[1]
     URL = f'https://api.github.com/users/{username}'
-    result = requests.get(URL).json()
+    try:
+        response = requests.get(URL, timeout=15)
+        response.raise_for_status()
+        result = response.json()
+    except Exception as e:
+        LOGGER.error("GitHub lookup failed: %s", e, exc_info=True)
+        return await message.reply_text(
+            "Could not fetch GitHub profile right now. Please try again later."
+        )
+    if not isinstance(result, dict) or "html_url" not in result:
+        return await message.reply_text("GitHub user not found.")
     try:
         m = await message.reply_text("Searching.....")
         url = result['html_url']
@@ -47,9 +57,10 @@ async def _github(_, message):
                 ],
             ), parse_mode=enums.ParseMode.MARKDOWN)
     except Exception as e:
-        print(str(e))
-        await message.reply_text(f"ERROR!! Contact @{SUPPORT_GROUP}")
-        pass
+        LOGGER.error("GitHub profile render failed: %s", e, exc_info=True)
+        await message.reply_text(
+            f"ERROR!! Contact @{SUPPORT_GROUP}"
+        )
 
 __PLUGIN__ = "GitHub"
 __HELP__ = """

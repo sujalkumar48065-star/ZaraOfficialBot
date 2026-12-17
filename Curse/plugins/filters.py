@@ -270,7 +270,10 @@ async def send_filter_reply(c: app, m: Message, trigger: str):
                 reply_to_message_id=m.id,
             )
     except Exception as ef:
-        await m.reply_text(f"Error in filters: {ef}")
+        LOGGER.error("Filter reply failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            "Something went wrong while sending the filter reply. Please try again later."
+        )
         return msgtype
 
     return msgtype
@@ -289,9 +292,10 @@ async def filters_watcher(c: app, m: Message):
                 msgtype = await send_filter_reply(c, m, trigger)
                 LOGGER.info(f"Replied with {msgtype} to {trigger} in {m.chat.id}")
             except Exception as ef:
-                await m.reply_text(f"Error: {ef}")
-                LOGGER.error(ef)
-                LOGGER.error(format_exc())
+                LOGGER.error("Filter reply failed: %s", ef, exc_info=True)
+                await m.reply_text(
+                    "Something went wrong while sending the filter reply. Please try again later."
+                )
             break
         continue
     return

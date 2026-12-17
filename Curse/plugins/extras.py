@@ -9,6 +9,7 @@ from pyrogram.enums import ParseMode
 from pyrogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from pySmartDL import SmartDL
 
+from Curse import LOGGER
 from Curse.bot_class import app
 from Curse.utils.custom_filters import admin_filter
 from Curse.extras.localization import use_chat_lang
@@ -84,14 +85,29 @@ async def echo(client, message):
     await message.delete()
 
 
+def _urban_lookup(text):
+    try:
+        response = requests.get(
+            "https://api.urbandictionary.com/v0/define",
+            params={"term": text},
+            timeout=15,
+        )
+        response.raise_for_status()
+        return response.json().get("list", [])
+    except Exception as e:
+        LOGGER.error("Urban Dictionary lookup failed: %s", e, exc_info=True)
+        return None
+
+
 @app.on_message(filters.command("ud"), group=1015)
 async def urban(_, m):
        user_id = m.from_user.id
        if len(m.text.split()) == 1:
          return await m.reply("Enter the text for which you would like to find the definition.")
        text = m.text.split(None,1)[1]
-       api = requests.get(f"https://api.urbandictionary.com/v0/define?term={text}").json()
-       mm = api["list"]
+       mm = _urban_lookup(text)
+       if mm is None:
+           return await m.reply("Could not reach Urban Dictionary right now. Please try again later.")
        if 0 == len(mm):
            return await m.reply("=> No results Found!")
        string = f" **Ward**: {mm[0].get('word')}\n\n **Definition**: {mm[0].get('definition')}\n\n **Example**: {mm[0].get('example')}"
@@ -107,8 +123,10 @@ async def next(_, query):
          num = int(query.data.split(":")[3])+1
          if not query.from_user.id == user_id:
              return await query.answer("This is not for You!")
-         api = requests.get(f"https://api.urbandictionary.com/v0/define?term={text}").json()
-         mm = api["list"]
+         await query.answer()
+         mm = _urban_lookup(text)
+         if not mm or num >= len(mm):
+             return await query.message.edit(text="Could not load the next page. Please run /ud again.")
          uwu = mm[num]
          if num == len(mm)-1:
              string = f" **Word**: {uwu.get('word')}\n\n **Definition**: {uwu.get('definition')}\n\n **Example**: {uwu.get('example')}\n\n"
@@ -130,8 +148,10 @@ async def back(_, query):
          num = int(query.data.split(":")[3])-1
          if not query.from_user.id == user_id:
              return await query.answer("This is not for You!")
-         api = requests.get(f"https://api.urbandictionary.com/v0/define?term={text}").json()
-         mm = api["list"]
+         await query.answer()
+         mm = _urban_lookup(text)
+         if not mm or num < 0 or num >= len(mm):
+             return await query.message.edit(text="Could not load the previous page. Please run /ud again.")
          uwu = mm[num]
          if num == 0:
              string = f" **Ward**: {uwu.get('word')}\n\n **Definition**: {uwu.get('definition')}\n\n **Example**: {uwu.get('example')}\n\n"

@@ -120,9 +120,10 @@ async def info_func(c: app, message: Message):
     try:
         info_caption, photo_id = await user_info(c, user)
     except Exception as e:
-        LOGGER.error(e)
-        LOGGER.error(format_exc())
-        return await m.edit(" The spell backfired!\n\n" + str(e))
+        LOGGER.error("User info failed: %s", e, exc_info=True)
+        return await m.edit(
+            " The spell backfired! Please try again later."
+        )
 
     await m.delete()
     await sleep(1.5)
@@ -143,8 +144,10 @@ async def info_func(c: app, message: Message):
         await message.reply_photo(photo)
         await message.reply_text(info_caption)
     except Exception as e:
-        await message.reply_text(" Error sending magical scroll:\n" + str(e))
-        LOGGER.error(e)
+        LOGGER.error("User info render failed: %s", e, exc_info=True)
+        await message.reply_text(
+            " Error sending magical scroll. Please try again later."
+        )
 
     os.remove(photo)
 

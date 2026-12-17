@@ -117,8 +117,7 @@ async def cleeeen(c:app,m:Message):
         await m.reply_text(z)
         return
     except Exception as e:
-        await m.reply_text(e)
+        LOGGER.error("Database clean failed: %s", e, exc_info=True)
+        await m.reply_text("Something went wrong while cleaning the database.")
         await x.delete()
-        LOGGER.error(e)
-        LOGGER.error(format_exc())
         return

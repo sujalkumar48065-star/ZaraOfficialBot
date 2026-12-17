@@ -91,8 +91,10 @@ async def captcha_codes_check(c: app, q: CallbackQuery):
         try:
             await q.message.chat.unban_member(user)
         except Exception as e:
-            await q.message.reply_text(f"Unable to unmute {q.from_user.mention} this user")
-            await q.message.reply_text(e)
+            LOGGER.error("Captcha unmute failed: %s", e, exc_info=True)
+            await q.message.reply_text(
+                "Unable to unmute you right now. Please try again later."
+            )
             return
         await c.send_message(chat, f"{q.from_user.mention} now you are free to talk")
         await q.message.delete()

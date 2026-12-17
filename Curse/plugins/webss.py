@@ -5,7 +5,7 @@ from pyrogram import filters
 from pyrogram.types import Message
 from pySmartDL import SmartDL
 
-from Curse import PREFIX_HANDLER
+from Curse import LOGGER, PREFIX_HANDLER
 from Curse.bot_class import app
 from Curse.extras.localization import use_chat_lang
 
@@ -37,7 +37,10 @@ async def take_ss(_, ctx: Message, strings):
         if os.path.exists(download_file_path):
             os.remove(download_file_path)
     except Exception as e:
-        await msg.edit(strings("ss_failed_str").format(err=str(e)))
+        LOGGER.error("Web screenshot failed: %s", e, exc_info=True)
+        await msg.edit(
+            strings("ss_failed_str").format(err="Please try again later.")
+        )
 
 
 __PLUGIN__ = "Screenshot"

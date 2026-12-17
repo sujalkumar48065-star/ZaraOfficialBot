@@ -1,7 +1,7 @@
 import os
 from pyrogram import filters
 from pyrogram.types import Message
-from Curse import PREFIX_HANDLER
+from Curse import LOGGER, PREFIX_HANDLER
 from Curse.bot_class import app as bot
 
 # Get the file type
@@ -34,7 +34,8 @@ async def rename_file(_, message: Message):
         if not file_type:
             return await message.reply_text(" Cannot identify the file type.")
     except Exception as e:
-        return await message.reply_text(f" Error getting file type:\n<code>{e}</code>")
+        LOGGER.error("File type detection failed: %s", e, exc_info=True)
+        return await message.reply_text(" Could not identify the file type.")
 
     filename = f"{new_name}.{file_type}"
     progress = await message.reply_text(" Downloading file...")
@@ -42,7 +43,8 @@ async def rename_file(_, message: Message):
     try:
         file_path = await message.reply_to_message.download(file_name=filename)
     except Exception as e:
-        return await progress.edit(f" Download failed: <code>{e}</code>")
+        LOGGER.error("File download failed: %s", e, exc_info=True)
+        return await progress.edit(" Download failed. Please try again later.")
 
     thumb_path = "Curse/extras/Komi(1).jpg"
     if not os.path.exists(thumb_path):
@@ -53,7 +55,8 @@ async def rename_file(_, message: Message):
     try:
         await message.reply_document(document=file_path, thumb=thumb_path, caption=f" Renamed to: <code>{filename}</code>")
     except Exception as e:
-        await progress.edit(f" Upload failed: <code>{e}</code>")
+        LOGGER.error("File upload failed: %s", e, exc_info=True)
+        await progress.edit(" Upload failed. Please try again later.")
     else:
         await progress.delete()
     finally:

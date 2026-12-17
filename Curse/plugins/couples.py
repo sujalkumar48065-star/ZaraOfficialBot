@@ -4,6 +4,7 @@ from datetime import datetime
 from pyrogram import *
 from pyrogram.enums.parse_mode import ParseMode
 
+from Curse import LOGGER
 from Curse.bot_class import app
 from Curse.database.karma_mongo import get_couple, save_couple
 
@@ -99,8 +100,10 @@ async def nibba_nibbi(_: Client, message):
                     parse_mode=ParseMode.MARKDOWN,
                 )
         except Exception as e:
-            print(e)
-            await message.reply_text(e)
+            LOGGER.error("Couples selection failed: %s", e, exc_info=True)
+            await message.reply_text(
+                "Could not choose a couple right now. Please try again later."
+            )
 __PLUGIN__ = "Couples"
 
 __HELP__ = """

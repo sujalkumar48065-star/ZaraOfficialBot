@@ -97,17 +97,15 @@ async def remember_me(c: app, m: Message):
             await m.reply_text("User is already in my database")
             return
     except Exception as e:
-        await m.reply_text(f"Got an error\n{e}")
-        LOGGER.error(e)
-        LOGGER.error(format_exc())
+        LOGGER.error("Birthday action failed: %s", e, exc_info=True)
+        await m.reply_text("Something went wrong. Please try again later.")
         return
     try:
         bday_info.insert_one(data)
         await m.reply_text("Your birthday is now registered in my database")
     except Exception as e:
-        await m.reply_text(f"Got an error\n{e}")
-        LOGGER.error(e)
-        LOGGER.error(format_exc())
+        LOGGER.error("Birthday action failed: %s", e, exc_info=True)
+        await m.reply_text("Something went wrong. Please try again later.")
         return
 
 
@@ -127,7 +125,8 @@ async def who_are_you_again(c: app, m: Message):
             await m.reply_text("Removed your birthday")
             return
     except Exception as e:
-        await m.reply_text(f"Got an error\n{e}")
+        LOGGER.error("Birthday action failed: %s", e, exc_info=True)
+        await m.reply_text("Something went wrong. Please try again later.")
         return
 
 
@@ -220,7 +219,8 @@ async def cant_recall_it(c: app, m: Message):
             await m.reply_text("User is not in my database")
             return
     except Exception as e:
-        await m.reply_text(f"Got an error\n{e}")
+        LOGGER.error("Birthday action failed: %s", e, exc_info=True)
+        await m.reply_text("Something went wrong. Please try again later.")
         return
 
     curr = datetime.now(TIME_ZONE).date()

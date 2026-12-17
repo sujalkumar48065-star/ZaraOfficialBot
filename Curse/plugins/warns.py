@@ -310,8 +310,9 @@ async def remove_last_warn_btn(c: app, q: CallbackQuery):
                 ),
             )
         except RPCError as err:
+            LOGGER.error("Warning kick failed: %s", err, exc_info=True)
             await q.message.edit_text(
-                f" Failed to Kick\n<b>Error:</b>\n</code>{err}</code>",
+                " Failed to kick that user. Please try again later.",
             )
 
     await q.answer()

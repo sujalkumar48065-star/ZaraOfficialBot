@@ -54,12 +54,10 @@ async def pin_message(_, m: Message):
         except RightForbidden:
             await m.reply_text(text="I don't have enough rights to pin messages.")
         except RPCError as ef:
+            LOGGER.error("Pin action failed: %s", ef, exc_info=True)
             await m.reply_text(
-                text=f"""Some error occured, report to @{SUPPORT_GROUP}
-
-      <b>Error:</b> <code>{ef}</code>"""
+                text="Something went wrong while pinning or unpinning messages. Please try again later."
             )
-            LOGGER.error(ef)
     else:
         await m.reply_text("Reply to a message to pin it!")
 
@@ -83,12 +81,10 @@ async def unpin_message(c: app, m: Message):
     except RightForbidden:
         await m.reply_text(text="I don't have enough rights to unpin messages.")
     except RPCError as ef:
+        LOGGER.error("Pin action failed: %s", ef, exc_info=True)
         await m.reply_text(
-            text=f"""Some error occured, report to @{SUPPORT_GROUP}
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text="Something went wrong while pinning or unpinning messages. Please try again later."
         )
-        LOGGER.error(ef)
 
     return
 
@@ -127,12 +123,10 @@ async def unpinall_calllback(c: app, q: CallbackQuery):
     except RightForbidden:
         await q.message.edit_text(text="I don't have enough rights to unpin messages.")
     except RPCError as ef:
+        LOGGER.error("Unpin-all action failed: %s", ef, exc_info=True)
         await q.message.edit_text(
-            text=f"""Some error occured, report to @{SUPPORT_GROUP}
-
-      <b>Error:</b> <code>{ef}</code>"""
+            text="Something went wrong while unpinning messages. Please try again later."
         )
-        LOGGER.error(ef)
     return
 
 

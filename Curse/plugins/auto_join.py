@@ -36,9 +36,8 @@ async def accept_join_requests(c: app, m: Message):
             await m.reply_text(" I need magical admin powers to handle enchanted gates.")
             return
     except Exception as ef:
-        await m.reply_text(f" A magical mishap occurred.\n<b>Error:</b> <code>{ef}</code>")
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+        LOGGER.error("Auto-join setup failed: %s", ef, exc_info=True)
+        await m.reply_text(" A magical mishap occurred. Please try again later.")
         return
 
     if len(split) == 1:
@@ -132,9 +131,8 @@ async def join_request_handler(c: app, j: ChatJoinRequest):
                     reply_markup=await start_bot_markup(c),
                 )
         except Exception as ef:
-            await c.send_message(chat, f" The gates jammed!\n<code>{ef}</code>")
-            LOGGER.error(ef)
-            LOGGER.error(format_exc())
+            LOGGER.error("Auto-join grant failed: %s", ef, exc_info=True)
+            await c.send_message(chat, " The gates jammed! Please try again later.")
     elif join_type == "manual":
         txt = (
             f" **A Wand Waver Seeks Entry!**\n"
@@ -192,18 +190,16 @@ async def accept_decline_request(c: app, q: CallbackQuery):
                     reply_markup=await start_bot_markup(c),
                 )
         except Exception as ef:
-            await c.send_message(chat, f" Error granting access:\n<code>{ef}</code>")
-            LOGGER.error(ef)
-            LOGGER.error(format_exc())
+            LOGGER.error("Auto-join approval failed: %s", ef, exc_info=True)
+            await c.send_message(chat, " Error granting access. Please try again later.")
     elif action == "decline":
         try:
             await c.decline_chat_join_request(chat, target_user)
             await q.answer(" Entry denied by the magical council.", show_alert=True)
             await q.edit_message_text(" Request denied. The gates remain closed.")
         except Exception as ef:
-            await c.send_message(chat, f" Error denying access:\n<code>{ef}</code>")
-            LOGGER.error(ef)
-            LOGGER.error(format_exc())
+            LOGGER.error("Auto-join denial failed: %s", ef, exc_info=True)
+            await c.send_message(chat, " Error denying access. Please try again later.")
 
 
 # Plugin Info

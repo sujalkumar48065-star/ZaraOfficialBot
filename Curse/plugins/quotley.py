@@ -4,6 +4,7 @@ from io import BytesIO
 from pyrogram import Client, filters
 from pyrogram.types import Message
 
+from Curse import LOGGER
 from Curse.bot_class import app
 from Curse.extras.https import fetch
 
@@ -291,7 +292,8 @@ async def msg_quotly_cmd(self: Client, ctx: Message):
         bio_quote.name = "quote.png"
         return await ctx.reply_photo(bio_quote)
     except Exception as e:
-        return await ctx.reply(f"ERROR: {e}")
+        LOGGER.error("Quotly generation failed: %s", e, exc_info=True)
+        return await ctx.reply("Could not generate that quote. Please try again later.")
 
 __PLUGIN__ = "Quotly"
 __HELP__ = """

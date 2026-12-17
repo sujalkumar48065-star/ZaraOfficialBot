@@ -36,8 +36,9 @@ async def approve_user(c: app, m: Message):
         return
 
     except RPCError as ef:
+        LOGGER.error("Approve action failed: %s", ef, exc_info=True)
         await m.reply_text(
-            f"<b>Error</b>: <code>{ef}</code>\nReport it to @{SUPPORT_GROUP}",
+            "Something went wrong while processing that request. Please try again later.",
         )
         return
     if member.status in (CMS.ADMINISTRATOR, CMS.OWNER):
@@ -58,7 +59,10 @@ async def approve_user(c: app, m: Message):
     try:
         await m.chat.unban_member(user_id=user_id)
     except RPCError as g:
-        await m.reply_text(f"Error: {g}")
+        LOGGER.error("Approve unban failed: %s", g, exc_info=True)
+        await m.reply_text(
+            "Something went wrong while approving that user. Please try again later."
+        )
         return
     await m.reply_text(
         (
@@ -93,8 +97,9 @@ async def disapprove_user(c: app, m: Message):
         await m.reply_text("This user is not in this chat, unapproved them.")
         return
     except RPCError as ef:
+        LOGGER.error("Approve action failed: %s", ef, exc_info=True)
         await m.reply_text(
-            f"<b>Error</b>: <code>{ef}</code>\nReport it to @{SUPPORT_GROUP}",
+            "Something went wrong while processing that request. Please try again later.",
         )
         return
 

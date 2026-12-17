@@ -162,8 +162,9 @@ async def report_buttons(c: app, q: CallbackQuery):
             await c.unban_chat_member(chat_id, user_id)
             return
         except RPCError as err:
+            LOGGER.error("Report kick failed: %s", err, exc_info=True)
             await q.answer(
-                f" Failed to Kick\n<b>Error:</b>\n</code>{err}</code>", show_alert=True
+                " Failed to kick that user. Please try again later.", show_alert=True
             )
     elif action == "ban":
         try:
@@ -171,15 +172,20 @@ async def report_buttons(c: app, q: CallbackQuery):
             await q.answer(" Successfully Banned")
             return
         except RPCError as err:
-            await q.answer(f" Failed to Ban\n<b>Error:</b>\n`{err}`", show_alert=True)
+            LOGGER.error("Report ban failed: %s", err, exc_info=True)
+            await q.answer(
+                " Failed to ban that user. Please try again later.", show_alert=True
+            )
     elif action == "del":
         try:
             await c.delete_messages(chat_id, message_id)
             await q.answer(" Message Deleted")
             return
         except RPCError as err:
+            LOGGER.error("Report delete failed: %s", err, exc_info=True)
             await q.answer(
-                f" Failed to delete message!\n<b>Error:</b>\n`{err}`", show_alert=True
+                " Failed to delete that message. Please try again later.",
+                show_alert=True,
             )
     return
 

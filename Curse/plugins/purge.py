@@ -4,7 +4,7 @@ from pyrogram.enums import ChatType
 from pyrogram.errors import MessageDeleteForbidden, RPCError
 from pyrogram.types import Message
 
-from Curse import SUPPORT_GROUP
+from Curse import LOGGER, SUPPORT_GROUP
 from Curse.bot_class import app
 from Curse.utils.custom_filters import admin_filter, command
 
@@ -39,10 +39,9 @@ async def purge(c: app, m: Message):
             )
             return
         except RPCError as ef:
+            LOGGER.error("Purge action failed: %s", ef, exc_info=True)
             await m.reply_text(
-                text=f"""Some error occured, report to @{SUPPORT_GROUP}
-
-      <b>Error:</b> <code>{ef}</code>"""
+                text="Something went wrong while deleting messages. Please try again later."
             )
 
         count_del_msg = len(message_ids)
@@ -85,10 +84,9 @@ async def spurge(c: app, m: Message):
             )
             return
         except RPCError as ef:
+            LOGGER.error("Purge action failed: %s", ef, exc_info=True)
             await m.reply_text(
-                text=f"""Some error occured, report to @{SUPPORT_GROUP}
-
-      <b>Error:</b> <code>{ef}</code>"""
+                text="Something went wrong while deleting messages. Please try again later."
             )
         return
     await m.reply_text("Reply to a message to start spurge !")

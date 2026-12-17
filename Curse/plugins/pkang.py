@@ -4,6 +4,7 @@ import pyrogram
 from pyrogram import filters
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from Curse import LOGGER
 from Curse.bot_class import app
 
 
@@ -76,7 +77,8 @@ async def _packkang(app, message):
             ),
         )
     except Exception as e:
-        await message.reply(str(e))
+        LOGGER.error("Sticker kang failed: %s", e, exc_info=True)
+        await message.reply("Could not create that sticker pack. Please try again later.")
 
 
 __PLUGIN__ = "Sticker Kang"

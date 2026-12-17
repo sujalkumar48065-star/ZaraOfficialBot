@@ -28,7 +28,7 @@ from pyrogram.types import InlineKeyboardMarkup
 from pyrogram.types import InlineKeyboardMarkup as IKM
 from pyrogram.types import Message
 
-from Curse import MESSAGE_DUMP, PREFIX_HANDLER
+from Curse import LOGGER, MESSAGE_DUMP, PREFIX_HANDLER
 from Curse.bot_class import app
 from Curse.extras.https import fetch
 from Curse.extras.localization import use_chat_lang
@@ -138,7 +138,8 @@ async def unkangs(self: Client, ctx: Message, strings):
             await self.invoke(RemoveStickerFromSet(sticker=sticker))
             await pp.edit(strings("unkang_success"))
         except Exception as e:
-            await pp.edit(strings("unkang_error").format(e=e))
+            LOGGER.error("Unkang failed: %s", e, exc_info=True)
+            await pp.edit(strings("unkang_error").format(e="Please try again later."))
     else:
         await ctx.reply(strings("unkang_help").format(c=self.me.username))
 
@@ -289,7 +290,10 @@ async def kang_sticker(self: Client, ctx: Message, strings):
     except BadRequest:
         return await prog_msg.edit(strings("pack_full"))
     except Exception as all_e:
-        await prog_msg.edit(f"{all_e.__class__.__name__} : {all_e}")
+        LOGGER.error("Kang failed: %s", all_e, exc_info=True)
+        await prog_msg.edit(
+            "Could not create that sticker pack right now. Please try again later."
+        )
     else:
         view_pack_btn = InlineKeyboardMarkup(
             [[InlineKeyboardButton(strings("viewpack"), url=f"https://t.me/addstickers/{packname}")]]
