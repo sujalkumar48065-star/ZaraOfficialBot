@@ -173,3 +173,14 @@ Base commit repaired: `fc7ff8f` (zara-pyrogram). No command renamed/removed.
   - No Telegram user account here for live click-through; real-chat verification
     requires Telegram client. Live Render deployment health/startup verification
     is appended after deployment.
+
+## 11. Live deployment verification (root-fix round 2)
+- Pushed commits `3e96333`, `49e9ddb`, `3483009`, `7e6f5fb` to
+  `zara/zara-pyrogram`; Render deploy `dep-dchlhsrl550s73dugpt0` built commit
+  `7e6f5fb` and reached `live` at 2026-12-17 03:38:44Z.
+- Health: `GET https://zara-official-bot.onrender.com/health` → HTTP 200
+  `Zara bot is running`.
+- Startup logs: Pyrogram v2.1.23 (Layer 184), Python 3.12.7, all plugins loaded,
+  scheduler jobs `clean_my_db` + `send_wishish` scheduled,
+  `Bot Started Successfully!` at 03:39:02Z.
+- Log scan: 0 ERROR/Traceback/Exception entries in startup and latest logs.
