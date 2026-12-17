@@ -31,7 +31,7 @@ async def _get_user(client, user_id: int):
 # /botadmins  (visible only to support staff)
 # ─────────────────────────────────────────────────────────────
 @app.on_message(filters.command("botadmins") & filters.private)
-async def botstaff(_, m: Message):
+async def botstaff(client, m: Message):
     # Allow only support staff to run
     if (m.from_user and m.from_user.id not in SUPPORT_STAFF) or (
         not m.from_user and m.sender_chat and m.sender_chat.id not in SUPPORT_STAFF
@@ -41,11 +41,11 @@ async def botstaff(_, m: Message):
     sections = []
 
     # — Supreme Sorcerer (Owner)
-    owner = await _get_user(app, OWNER_ID)
+    owner = await _get_user(client, OWNER_ID)
     if owner:
         sections.append(
             f" <b> SUPREME SORCERER </b>\n"
-            f"• {mention_html(owner.first_name, OWNER_ID)} (<code>{OWNER_ID}</code>)"
+            f"• {await mention_html(owner.first_name, OWNER_ID)} (<code>{OWNER_ID}</code>)"
         )
     else:
         sections.append(
@@ -55,9 +55,9 @@ async def botstaff(_, m: Message):
     # — Ministry Developers
     dev_lines = []
     for uid in set(DEV_USERS) - {OWNER_ID}:
-        user = await _get_user(app, uid)
+        user = await _get_user(client, uid)
         if user:
-            dev_lines.append(f"•  {mention_html(user.first_name, uid)} (<code>{uid}</code>)")
+            dev_lines.append(f"•  {await mention_html(user.first_name, uid)} (<code>{uid}</code>)")
         else:
             dev_lines.append(f"•  Unknown Dev (<code>{uid}</code>)")
     sections.append(
@@ -68,9 +68,9 @@ async def botstaff(_, m: Message):
     # — Aurors (Sudo users)
     sudo_lines = []
     for uid in set(SUDO_USERS):
-        user = await _get_user(app, uid)
+        user = await _get_user(client, uid)
         if user:
-            sudo_lines.append(f"•  {mention_html(user.first_name, uid)} (<code>{uid}</code>)")
+            sudo_lines.append(f"•  {await mention_html(user.first_name, uid)} (<code>{uid}</code>)")
         else:
             sudo_lines.append(f"•  Unknown Auror (<code>{uid}</code>)")
     sections.append(
@@ -81,9 +81,9 @@ async def botstaff(_, m: Message):
     # — Whitelisted Wizards
     wl_lines = []
     for uid in WHITELIST_USERS:
-        user = await _get_user(app, uid)
+        user = await _get_user(client, uid)
         if user:
-            wl_lines.append(f"•  {mention_html(user.first_name, uid)} (<code>{uid}</code>)")
+            wl_lines.append(f"•  {await mention_html(user.first_name, uid)} (<code>{uid}</code>)")
         else:
             wl_lines.append(f"•  Unknown Spellcaster (<code>{uid}</code>)")
     sections.append(

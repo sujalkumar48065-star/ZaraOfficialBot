@@ -89,8 +89,16 @@ async def _safe_send(client, chat_id: int, text: str):
 @user_admin
 async def cancel_tag(_, message: Message):
     chat_id = message.chat.id
-    if chat_id in ACTIVE_TAGS:
+    stopped_tag = chat_id in ACTIVE_TAGS
+    if stopped_tag:
         ACTIVE_TAGS.remove(chat_id)
+    stopped_mass = chat_id in SPAM_CHATS
+    if stopped_mass:
+        while chat_id in SPAM_CHATS:
+            SPAM_CHATS.remove(chat_id)
+    if stopped_mass:
+        await message.reply_text(" Process stopped.")
+    elif stopped_tag:
         await message.reply_text(" Tagall stopped.")
     else:
         await message.reply_text(" No tag‑all is currently running.")

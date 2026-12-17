@@ -708,9 +708,15 @@ async def return_json_senpai(
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-    return requests.post(
-        url, json={"query": query, "variables": vars_}, headers=headers
-    ).json()
+    response = await asyncio.to_thread(
+        requests.post,
+        url,
+        json={"query": query, "variables": vars_},
+        headers=headers,
+        timeout=20,
+    )
+    response.raise_for_status()
+    return response.json()
 
 
 def cflag(country):
@@ -2944,17 +2950,28 @@ async def check_if_adult(id_):
 
 async def get_scheduled(x: int = 9):
     base_url = "https://api.jikan.moe/v4/schedules/"
-    day = str(day_(x if x != 9 else datetime.now().weekday())).lower()
+    day_index = x if x != 9 else datetime.now().weekday()
+    day = str(day_(day_index)).lower()
     out = f"Scheduled animes for {day.capitalize()}\n\n"
-    data = requests.get(base_url + day).json()
-    sched_ls = data["data"]
+    try:
+        response = await asyncio.to_thread(
+            requests.get, base_url + day, timeout=20
+        )
+        response.raise_for_status()
+        sched_ls = response.json()["data"]
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("zara").warning("Schedule fetch failed: %s", exc)
+        return (
+            "Could not fetch the anime schedule right now. Please try again later.",
+            day_index,
+        )
     for i in sched_ls:
         try:
             title = i["titles"][0]["title"]
         except IndexError:
             title = i["title"]
         out += f"• `{title}`\n"
-    return out, x if x != 9 else datetime.now().weekday()
+    return out, day_index
 
 
 ####     END      ####
@@ -3006,7 +3023,11 @@ def get_wo(x: int, page: int = 0):
 
 
 def search_filler(query):
-    html = requests.get("https://www.animefillerlist.com/shows").text
+    try:
+        html = requests.get("https://www.animefillerlist.com/shows", timeout=20).text
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("zara").warning("Filler list fetch failed: %s", exc)
+        return None
     soup = BeautifulSoup(html, "html.parser")
     div = soup.findAll("div", attrs={"class": "Group"})
     index = {}
@@ -3025,8 +3046,16 @@ def search_filler(query):
 
 
 def parse_filler(filler_id):
+    try:
+        return _parse_filler(filler_id)
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("zara").warning("Filler parse failed: %s", exc)
+        return None
+
+
+def _parse_filler(filler_id):
     url = "https://www.animefillerlist.com/shows/" + filler_id
-    html = requests.get(url).text
+    html = requests.get(url, timeout=20).text
     soup = BeautifulSoup(html, "html.parser")
     div = soup.find("div", attrs={"id": "Condensed"})
     all_ep = div.find_all("span", attrs={"class": "Episodes"})
@@ -4033,6 +4062,7 @@ async def toggle_favourites_btn(client: Client, cq: CallbackQuery, cdata: dict):
 @app.on_callback_query(filters.regex(pattern=r"(lsadd|lsupdt)_(.*)"))
 @check_user
 async def list_update_anilist_btn(client: Client, cq: CallbackQuery, cdata: dict):
+    await cq.answer()
     stts_ls = ["COMPLETED", "CURRENT", "PLANNING", "DROPPED", "PAUSED", "REPEATING"]
     query = cdata["data"].split("_")
     btns = []
@@ -4065,6 +4095,7 @@ async def list_update_anilist_btn(client: Client, cq: CallbackQuery, cdata: dict
 )
 @check_user
 async def browse_btn(client: Client, cq: CallbackQuery, cdata: dict):
+    await cq.answer()
     query = cdata["data"].split("_")
     if "•" in query[1]:
         return
@@ -4787,6 +4818,7 @@ async def get_schuled(client: Client, message: Message, mdata: dict):
 @app.on_callback_query(filters.regex(pattern=r"sched_(.*)"))
 @check_user
 async def ns_(client: app, cq: CallbackQuery, cdata: dict):
+    await cq.answer()
     kek, day, user = cdata["data"].split("_")
     msg = await get_scheduled(int(day))
     buttons = get_btns("SCHEDULED", result=[int(day)], user=user)
@@ -4843,6 +4875,7 @@ async def get_watch_order(client: Client, message: Message, mdata: dict):
 @app.on_callback_query(filters.regex(pattern=r"watch_(.*)"))
 @check_user
 async def watch_(client: app, cq: CallbackQuery, cdata: dict):
+    await cq.answer()
     kek, id_, token, req, user = cdata["data"].split("_")
     qry = _watch_query(token)
     msg, total = get_wo(int(id_), int(req))
@@ -4892,6 +4925,7 @@ async def watch_(client: app, cq: CallbackQuery, cdata: dict):
 @app.on_callback_query(filters.regex(pattern=r"wol_(.*)"))
 @check_user
 async def wls(client: app, cq: CallbackQuery, cdata: dict):
+    await cq.answer()
     kek, token, user = cdata["data"].split("_")
     qry = _watch_query(token)
     data = get_wols(qry)
@@ -4932,14 +4966,24 @@ async def fillers_cmd(client: app, message: Message, mdata: dict):
             """Give some anime name to search fillers for
 example: /fillers Detective Conan"""
         )
-    k = search_filler(qry[1])
+    k = await asyncio.to_thread(search_filler, qry[1])
+    if k is None:
+        await message.reply_text(
+            "Could not fetch the filler list right now. Please try again later."
+        )
+        return
     if k == {}:
         await message.reply_text("No fillers found for the given anime...")
         return
     button = []
     list_ = list(k.keys())
     if len(list_) == 1:
-        result = parse_filler(k.get(list_[0]))
+        result = await asyncio.to_thread(parse_filler, k.get(list_[0]))
+        if not result:
+            await message.reply_text(
+                "Could not fetch the filler list right now. Please try again later."
+            )
+            return
         msg = ""
         msg += f"Fillers for anime `{list_[0]}`\n\nManga Canon episodes:\n"
         msg += str(result.get("total_ep"))
@@ -4965,8 +5009,18 @@ example: /fillers Detective Conan"""
 @app.on_callback_query(filters.regex(pattern=r"fill_(.*)"))
 @check_user
 async def filler_btn(client: app, cq: CallbackQuery, cdata: dict):
+    await cq.answer()
     kek, req, user = cdata["data"].split("_")
-    result = parse_filler((FILLERS.get(req))[0])
+    entry = FILLERS.get(req)
+    if not entry:
+        return await cq.edit_message_text(
+            "This filler list expired. Please run /fillers again."
+        )
+    result = await asyncio.to_thread(parse_filler, entry[0])
+    if not result:
+        return await cq.edit_message_text(
+            "Could not fetch the filler list right now. Please try again later."
+        )
     msg = ""
     msg += f"**Fillers for anime** `{(FILLERS.get(req))[1]}`"
     msg += "\n\n**Manga Canon episodes:**\n"

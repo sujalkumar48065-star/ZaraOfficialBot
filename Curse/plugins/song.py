@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pyrogram import filters
 
-from Curse import LOGGER
+from Curse import LOGGER, PREFIX_HANDLER
 from Curse.bot_class import app
 
 try:
@@ -31,7 +31,14 @@ def _download(query: str, folder: str):
         "default_search": "ytsearch1",
         "max_filesize": MAX_BYTES,
         "nocheckcertificate": True,
+        "noprogress": True,
+        "socket_timeout": 25,
+        "retries": 3,
+        "fragment_retries": 3,
     }
+    cookies = os.getenv("YT_COOKIES_FILE")
+    if cookies and os.path.exists(cookies):
+        options["cookiefile"] = cookies
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(query, download=True)
         if info and "entries" in info:
@@ -50,7 +57,7 @@ def _download(query: str, folder: str):
     return None, None, None
 
 
-@app.on_message(filters.command("music"))
+@app.on_message(filters.command("music", PREFIX_HANDLER))
 async def music(_, message):
     if len(message.command) < 2:
         return await message.reply_text(
