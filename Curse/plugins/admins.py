@@ -93,12 +93,10 @@ async def adminlist_show(_, m: Message):
         if str(ef) == str(m.chat.id):
             await m.reply_text(text="Use /admincache to reload admins!")
         else:
-            ef = str(ef) + f"{admin_list}\n"
             await m.reply_text(
-                text=f"Some error occured, report it @Lux_Bot_support \n <b>Error:</b> <code>{ef}</code>"
+                text="Could not fetch the admin list right now. Please try again later."
             )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+        LOGGER.error(ef, exc_info=True)
     return
 
 
@@ -142,11 +140,10 @@ async def reload_admins(_, m: Message):
         await m.reply_text(text="Reloaded all admins in this chat!")
         LOGGER.info(f"Admincache cmd use in {m.chat.id} by {m.from_user.id}")
     except RPCError as ef:
+        LOGGER.error("Admin cache reload failed: %s", ef, exc_info=True)
         await m.reply_text(
-            text=f"Some error occured, report it to @Lux_Bot_support \n <b>Error:</b> <code>{ef}</code>"
+            text="Failed to reload the admin list. Please try again later."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
     return
 
 
@@ -256,14 +253,18 @@ async def fullpromote_usr(c: app, m: Message):
         await m.reply_text(text="I don't have enough rights to promote this user.")
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
     except RPCError as e:
+        LOGGER.error("Admin action failed: %s", e, exc_info=True)
         await m.reply_text(
-            text=f"Some error occured, report it to @Lux_Bot_support \n <b>Error:</b> <code>{e}</code>"
+            text="Something went wrong while performing that action. Please try again later."
         )
-        LOGGER.error(e)
-        LOGGER.error(format_exc())
     return
 
 
@@ -357,14 +358,18 @@ async def promote_usr(c: app, m: Message):
         await m.reply_text(text="I don't have enough rights to promote this user.")
     except UserAdminInvalid:
         await m.reply_text(
-            text="Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            text="I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
     except RPCError as e:
+        LOGGER.error("Admin action failed: %s", e, exc_info=True)
         await m.reply_text(
-            text=f"Some error occured, report it to @Lux_Bot_support \n <b>Error:</b> <code>{e}</code>"
+            text="Something went wrong while performing that action. Please try again later."
         )
-        LOGGER.error(e)
-        LOGGER.error(format_exc())
     return
 
 
@@ -427,14 +432,18 @@ async def demote_usr(c: app, m: Message):
         await m.reply_text("I can't demote users here.")
     except UserAdminInvalid:
         await m.reply_text(
-            "Cannot act on this user, maybe I wasn't the one who changed their permissions."
+            "I cannot perform this action on an administrator or the group owner."
+        )
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
     except RPCError as ef:
+        LOGGER.error("Demote action failed: %s", ef, exc_info=True)
         await m.reply_text(
-            f"Some error occured, report it to @Lux_Bot_support \n <b>Error:</b> <code>{ef}</code>"
+            "Something went wrong while performing that action. Please try again later."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
     return
 
 
@@ -459,12 +468,16 @@ async def get_invitelink(c: app, m: Message):
         await m.reply_text(text="I don't have permission for invite link!")
     except RightForbidden:
         await m.reply_text(text="You don't have permissions to invite users.")
-    except RPCError as ef:
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
         await m.reply_text(
-            text=f"Some error occured, report it to @Lux_Bot_support \n <b>Error:</b> <code>{ef}</code>"
+            f"I need to wait {fw.value} seconds before I can do that. Please try again."
         )
-        LOGGER.error(ef)
-        LOGGER.error(format_exc())
+    except RPCError as ef:
+        LOGGER.error("Invite link export failed: %s", ef, exc_info=True)
+        await m.reply_text(
+            text="Failed to export the invite link. Please try again later."
+        )
     return
 
 
@@ -481,8 +494,17 @@ async def setgtitle(_, m: Message):
     gtit = m.text.split(None, 1)[1]
     try:
         await m.chat.set_title(gtit)
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that."
+        )
+        return
     except Exception as e:
-        return await m.reply_text(f"Error: {e}")
+        LOGGER.error("Failed to change group title: %s", e, exc_info=True)
+        return await m.reply_text(
+            "Failed to change the group title. Please try again later."
+        )
     return await m.reply_text(
         f"Successfully Changed Group Title From {m.chat.title} To {gtit}",
     )
@@ -501,8 +523,17 @@ async def setgdes(_, m: Message):
     desp = m.text.split(None, 1)[1]
     try:
         await m.chat.set_description(desp)
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that."
+        )
+        return
     except Exception as e:
-        return await m.reply_text(f"Error: {e}")
+        LOGGER.error("Failed to change group description: %s", e, exc_info=True)
+        return await m.reply_text(
+            "Failed to change the group description. Please try again later."
+        )
     return await m.reply_text(
         f"Successfully Changed Group description From {m.chat.description} To {desp}",
     )
@@ -538,8 +569,17 @@ async def set_user_title(c: app, m: Message):
     title = reason
     try:
         await c.set_administrator_title(m.chat.id, from_user.id, title)
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that."
+        )
+        return
     except Exception as e:
-        return await m.reply_text(f"Error: {e}")
+        LOGGER.error("Failed to change admin title: %s", e, exc_info=True)
+        return await m.reply_text(
+            "Failed to change the admin title. Please try again later."
+        )
     return await m.reply_text(
         f"Successfully Changed {from_user.mention}'s Admin Title To {title}",
     )
@@ -563,9 +603,19 @@ async def setgpic(c: app, m: Message):
         is_vid = True
     try:
         await m.chat.set_photo(photo, video=is_vid)
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that."
+        )
+        remove(photo)
+        return
     except Exception as e:
         remove(photo)
-        return await m.reply_text(f"Error: {e}")
+        LOGGER.error("Failed to change group photo: %s", e, exc_info=True)
+        return await m.reply_text(
+            "Failed to change the group photo. Please try again later."
+        )
     await m.reply_text("Successfully Changed Group Photo!")
     remove(photo)
 

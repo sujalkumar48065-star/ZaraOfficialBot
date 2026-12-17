@@ -6,7 +6,7 @@ from traceback import format_exc
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus as CMS
 from pyrogram.enums import ChatType as CT
-from pyrogram.errors import RPCError, UserAdminInvalid
+from pyrogram.errors import FloodWait, RPCError, UserAdminInvalid
 from pyrogram.types import (CallbackQuery, ChatPermissions,
                             InlineKeyboardButton, InlineKeyboardMarkup,
                             Message)
@@ -357,8 +357,23 @@ async def reverse_callbacks(c: app, q: CallbackQuery):
         doneto = whoo.first_name or whoo.title
         try:
             await q.message.chat.unban_member(user_id)
+        except UserAdminInvalid:
+            await q.answer(
+                "I cannot perform this action on an administrator or the group owner.",
+                show_alert=True,
+            )
+            return
+        except FloodWait as fw:
+            await q.answer(
+                f"I need to wait {fw.value} seconds before I can do that.",
+                show_alert=True,
+            )
+            return
         except RPCError as e:
-            await q.message.edit_text(f"Error: {e}")
+            LOGGER.error("Flood action failed: %s", e, exc_info=True)
+            await q.message.edit_text(
+                "Something went wrong while performing that action. Please try again later."
+            )
             return
         await q.message.edit_text(f"{q.from_user.mention} unbanned {doneto}!")
         return
@@ -375,8 +390,23 @@ async def reverse_callbacks(c: app, q: CallbackQuery):
         whoo = await c.get_users(user_id)
         try:
             await q.message.chat.unban_member(user_id)
+        except UserAdminInvalid:
+            await q.answer(
+                "I cannot perform this action on an administrator or the group owner.",
+                show_alert=True,
+            )
+            return
+        except FloodWait as fw:
+            await q.answer(
+                f"I need to wait {fw.value} seconds before I can do that.",
+                show_alert=True,
+            )
+            return
         except RPCError as e:
-            await q.message.edit_text(f"Error: {e}")
+            LOGGER.error("Flood action failed: %s", e, exc_info=True)
+            await q.message.edit_text(
+                "Something went wrong while performing that action. Please try again later."
+            )
             return
         await q.message.edit_text(f"{q.from_user.mention} unmuted {whoo.mention}!")
         return
@@ -483,19 +513,24 @@ async def flood_watcher(c: app, m: Message):
 
                 except UserAdminInvalid:
                     await m.reply_text(
-                        "I can't protect this chat from this user",
+                        "I cannot perform this action on an administrator or the group owner.",
+                    )
+                    dic[c_id][u_id][1].clear()
+                    dic[c_id][u_id][0].clear()
+                    return
+                except FloodWait as fw:
+                    LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+                    await m.reply_text(
+                        f"I need to wait {fw.value} seconds before I can do that. Please try again."
                     )
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
                 except RPCError as ef:
+                    LOGGER.error("Flood action failed: %s", ef, exc_info=True)
                     await m.reply_text(
-                        text=f"""Some error occured, report it using `/bug`
-
-                            <b>Error:</b> <code>{ef}</code>"""
+                        text="Something went wrong while performing that action. Please try again later."
                     )
-                    LOGGER.error(ef)
-                    LOGGER.error(format_exc())
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
@@ -526,19 +561,24 @@ async def flood_watcher(c: app, m: Message):
 
                 except UserAdminInvalid:
                     await m.reply_text(
-                        "I can't protect this chat from this user",
+                        "I cannot perform this action on an administrator or the group owner.",
+                    )
+                    dic[c_id][u_id][1].clear()
+                    dic[c_id][u_id][0].clear()
+                    return
+                except FloodWait as fw:
+                    LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+                    await m.reply_text(
+                        f"I need to wait {fw.value} seconds before I can do that. Please try again."
                     )
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
                 except RPCError as ef:
+                    LOGGER.error("Flood action failed: %s", ef, exc_info=True)
                     await m.reply_text(
-                        text=f"""Some error occured, report it using `/bug`
-
-                        <b>Error:</b> <code>{ef}</code>"""
+                        text="Something went wrong while performing that action. Please try again later."
                     )
-                    LOGGER.error(ef)
-                    LOGGER.error(format_exc())
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
@@ -559,19 +599,24 @@ async def flood_watcher(c: app, m: Message):
                     return
                 except UserAdminInvalid:
                     await m.reply_text(
-                        "I can't protect this chat from this user",
+                        "I cannot perform this action on an administrator or the group owner.",
+                    )
+                    dic[c_id][u_id][1].clear()
+                    dic[c_id][u_id][0].clear()
+                    return
+                except FloodWait as fw:
+                    LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+                    await m.reply_text(
+                        f"I need to wait {fw.value} seconds before I can do that. Please try again."
                     )
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
                 except RPCError as ef:
+                    LOGGER.error("Flood action failed: %s", ef, exc_info=True)
                     await m.reply_text(
-                        text=f"""Some error occured, report it using `/bug`
-
-                        <b>Error:</b> <code>{ef}</code>"""
+                        text="Something went wrong while performing that action. Please try again later."
                     )
-                    LOGGER.error(ef)
-                    LOGGER.error(format_exc())
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
@@ -608,19 +653,24 @@ async def flood_watcher(c: app, m: Message):
                     return
                 except UserAdminInvalid:
                     await m.reply_text(
-                        "I can't protect this chat from this user",
+                        "I cannot perform this action on an administrator or the group owner.",
+                    )
+                    dic[c_id][u_id][1].clear()
+                    dic[c_id][u_id][0].clear()
+                    return
+                except FloodWait as fw:
+                    LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+                    await m.reply_text(
+                        f"I need to wait {fw.value} seconds before I can do that. Please try again."
                     )
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return
                 except RPCError as ef:
+                    LOGGER.error("Flood action failed: %s", ef, exc_info=True)
                     await m.reply_text(
-                        text=f"""Some error occured, report it using `/bug`
-
-                        <b>Error:</b> <code>{ef}</code>"""
+                        text="Something went wrong while performing that action. Please try again later."
                     )
-                    LOGGER.error(ef)
-                    LOGGER.error(format_exc())
                     dic[c_id][u_id][1].clear()
                     dic[c_id][u_id][0].clear()
                     return

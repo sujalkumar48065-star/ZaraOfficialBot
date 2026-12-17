@@ -569,8 +569,14 @@ async def kickme(_, m: Message):
         LOGGER.info(f"{user.id} kicked themselves in {m.chat.id}")
     except ChatAdminRequired:
         await m.reply_text("I need to be an admin with 'Ban users' permission to do that.")
+    except FloodWait as fw:
+        LOGGER.warning("Moderation FloodWait %ss: %s", fw.value, fw)
+        await m.reply_text(
+            f"I need to wait {fw.value} seconds before I can do that."
+        )
     except (RightForbidden, RPCError) as exc:
-        await m.reply_text(f"I couldn't kick you: {exc}")
+        LOGGER.error("Self-kick failed: %s", exc, exc_info=True)
+        await m.reply_text("I couldn't kick you right now. Please try again later.")
 
 
 @app.on_message(filters.command(["dkick"], C_HANDLER) & restrict_filter)

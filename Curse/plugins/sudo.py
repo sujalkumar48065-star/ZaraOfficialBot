@@ -165,12 +165,15 @@ async def chats(c: app, m: Message):
         except PeerIdInvalid:
             LOGGER.warning(f"Peer not found {chat['_id']}")
         except FloodWait as ef:
-            LOGGER.error("FloodWait required, Sleeping for 60s")
-            LOGGER.error(ef)
-            sleep(60)
+            LOGGER.warning(
+                "Chat export FloodWait %ss, sleeping before continuing", ef.value
+            )
+            await sleep(ef.value + 1)
         except RPCError as ef:
-            LOGGER.error(ef)
-            await m.reply_text(f"**Error:**\n{ef}")
+            LOGGER.error("Chat export failed: %s", ef, exc_info=True)
+            await m.reply_text(
+                "Failed to export the chat list. Please try again later."
+            )
 
     with BytesIO(str.encode(await remove_markdown_and_html(chatfile))) as f:
         f.name = "chatlist.txt"
@@ -226,8 +229,8 @@ async def leave_chat(c: app, m: Message):
     except PeerIdInvalid:
         await replymsg.edit_text("Haven't seen this group in this session!")
     except RPCError as ef:
-        LOGGER.error(ef)
-        await replymsg.edit_text(f"Failed to leave chat!\nError: <code>{ef}</code>.")
+        LOGGER.error("Leave chat failed: %s", ef, exc_info=True)
+        await replymsg.edit_text("Failed to leave the chat. Please try again later.")
     return
 
 
