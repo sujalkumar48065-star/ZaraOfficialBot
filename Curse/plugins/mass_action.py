@@ -27,7 +27,7 @@ C_HANDLER = PREFIX_HANDLER
 @bot_can_ban
 @user_admin
 @user_can_ban
-async def _mass_action(_, message):
+async def _mass_action(client, message):
     chat_id = message.chat.id
     SPAM_CHATS.append(chat_id)
 
@@ -35,19 +35,19 @@ async def _mass_action(_, message):
         return
 
     admins = []
-    async for m in pbot.get_chat_members(chat_id, filter=enums.ChatMembersFilter.ADMINISTRATORS):
+    async for m in client.get_chat_members(chat_id, filter=enums.ChatMembersFilter.ADMINISTRATORS):
         admins.append(m.user.id)
     SUPPORT_STAFF.extend(admins)
     if message.command[0] == "unbanall":
         start = time.time()
         x = 0
         banned_users = []
-        async for m in pbot.get_chat_members(chat_id,filter=enums.ChatMembersFilter.BANNED):
+        async for m in client.get_chat_members(chat_id,filter=enums.ChatMembersFilter.BANNED):
             banned_users.append(m.user.id)
             if chat_id not in SPAM_CHATS:
                 break
             try:
-                await pbot.unban_chat_member(chat_id,banned_users[x])
+                await client.unban_chat_member(chat_id,banned_users[x])
                 await message.reply_text(f"ᴜɴʙᴀɴɪɴɢ ᴀʟʟ ᴍᴄ ɪɴ ᴛʜɪs ɢʀᴏᴜᴘ {m.user.mention}")
                 x += 1
                 await asyncio.sleep(3)
@@ -57,14 +57,14 @@ async def _mass_action(_, message):
         await message.reply_text(f"**ᴛɪᴍᴇ ᴛᴀᴋᴇɴ ᴛᴏ ᴜɴʙᴀɴ ᴀʟʟ ᴍᴇᴍʙᴇʀs ɪɴ ᴛʜɪs ɢʀᴏᴜᴘ**\n **ᴛɪᴍᴇ** »  `{end}`")
     if message.command[0] == "muteall":
         text = await message.reply("**ᴍᴜᴛɪɴɢ ᴀʟʟ ᴜsᴇʀs**......")
-        async for member in pbot.get_chat_members(chat_id):
+        async for member in client.get_chat_members(chat_id):
             if chat_id not in SPAM_CHATS:
                 break
             try:
                 if member.user.id in SUPPORT_STAFF:
                     pass
                 else:
-                    await pbot.restrict_chat_member(chat_id, member.user.id,ChatPermissions(can_send_messages=False))
+                    await client.restrict_chat_member(chat_id, member.user.id,ChatPermissions(can_send_messages=False))
             except Exception:
                 pass
         await asyncio.sleep(3)
@@ -73,12 +73,12 @@ async def _mass_action(_, message):
         text = await message.reply("**unᴍᴜᴛɪɴɢ ᴀʟʟ ᴜsᴇʀs**......")
         x = 0
         muted_users = []
-        async for m in pbot.get_chat_members(chat_id,filter=enums.ChatMembersFilter.RESTRICTED):
+        async for m in client.get_chat_members(chat_id,filter=enums.ChatMembersFilter.RESTRICTED):
             muted_users.append(m.user.id)
             if chat_id not in SPAM_CHATS:
                 break
             try:
-                await pbot.unban_chat_member(chat_id,muted_users[x])
+                await client.unban_chat_member(chat_id,muted_users[x])
                 x += 1
             except Exception:
                 pass
@@ -96,17 +96,17 @@ async def _mass_action(_, message):
 @bot_can_ban
 @user_admin
 @user_can_ban
-async def _kickthefools(_,message):
+async def _kickthefools(client,message):
     text = await message.reply("ᴋɪᴄᴋɪɴɢ ᴍᴇᴍʙᴇʀs ᴡʜᴏ ᴡᴇʀᴇ ɪɴᴀᴄᴛɪᴠᴇ ғᴏʀ ᴀ ᴍᴏɴᴛʜ ɪɴ ᴛʜɪs ɢʀᴏᴜᴘ")
     chat_id = message.chat.id
     x = 0
     fools = []
     ADMINS = []
     start = time.time()
-    async for m in pbot.get_chat_members(chat_id, filter=enums.ChatMembersFilter.ADMINISTRATORS):
+    async for m in client.get_chat_members(chat_id, filter=enums.ChatMembersFilter.ADMINISTRATORS):
         ADMINS.append(m.user.id)
 
-    async for member in pbot.get_chat_members(chat_id) :
+    async for member in client.get_chat_members(chat_id) :
         user = member.user
         if user.status == UserStatus.LAST_MONTH:
             if user.id in ADMINS :
@@ -118,8 +118,8 @@ async def _kickthefools(_,message):
     else:
         for i in fools:
             try:
-                await pbot.ban_chat_member(chat_id,fools[x])
-                await pbot.unban_chat_member(chat_id,fools[x])
+                await client.ban_chat_member(chat_id,fools[x])
+                await client.unban_chat_member(chat_id,fools[x])
                 x += 1
             except IndexError:
                 pass

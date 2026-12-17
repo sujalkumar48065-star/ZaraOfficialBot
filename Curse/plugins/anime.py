@@ -767,22 +767,29 @@ async def clog(
     if cq:
         data += str(cq)
         data += "\n\n\n\n"
-    await app.send_message(chat_id=MESSAGE_DUMP, text=log)
+    client = (
+        getattr(msg, "_client", None)
+        or getattr(cq, "_client", None)
+        or getattr(getattr(cq, "message", None), "_client", None)
+    )
+    if client is None:
+        return
+    await client.send_message(chat_id=MESSAGE_DUMP, text=log)
     if msg or cq:
         with open("query_data.txt", "x") as output:
             output.write(data)
-        await app.send_document(MESSAGE_DUMP, "query_data.txt")
+        await client.send_document(MESSAGE_DUMP, "query_data.txt")
         os.remove("query_data.txt")
     if replied:
         media = replied.photo or replied.sticker or replied.animation or replied.video
-        media_path = await app.download_media(media)
-        await app.send_document(MESSAGE_DUMP, media_path)
+        media_path = await client.download_media(media)
+        await client.send_document(MESSAGE_DUMP, media_path)
     if file:
-        await app.send_document(MESSAGE_DUMP, file)
+        await client.send_document(MESSAGE_DUMP, file)
     if send_as_file:
         with open("dataInQuestio.txt", "x") as text_file:
             text_file.write()
-        await app.send_document(MESSAGE_DUMP, "dataInQuestio.txt")
+        await client.send_document(MESSAGE_DUMP, "dataInQuestio.txt")
         os.remove("dataInQuestio.txt")
 
 
@@ -3497,7 +3504,7 @@ async def settings_cmd(client: Client, message: Message, mdata: dict):
         user = mdata["sender_chat"]["id"]
     type_ = mdata["chat"]["type"]
     try:
-        status = (await app.get_chat_member(cid, user)).status
+        status = (await client.get_chat_member(cid, user)).status
     except UserNotParticipant:
         status = None
     if (

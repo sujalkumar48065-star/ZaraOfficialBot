@@ -7,7 +7,7 @@ from Curse.database.whisper_db import Whispers
 
 
 @app.on_inline_query()
-async def mainwhisper(_, query):
+async def mainwhisper(client, query):
     if not query.query:
         return await query.answer(
             [],
@@ -39,7 +39,7 @@ async def mainwhisper(_, query):
 
     if user.isdigit():
         try:
-            user_obj = await app.get_users(int(user))
+            user_obj = await client.get_users(int(user))
             if not user_obj:
                 raise ValueError("User not found.")
             if not user_obj.username:
@@ -49,7 +49,7 @@ async def mainwhisper(_, query):
                 else:
                     # Check if user started the bot by sending a chat action
                     try:
-                        await app.send_chat_action(user_obj.id, "typing")
+                        await client.send_chat_action(user_obj.id, "typing")
                         user = str(user_obj.id)  # OK to use ID
                     except:
                         return await query.answer(
@@ -110,7 +110,7 @@ async def mainwhisper(_, query):
 
 
 @app.on_callback_query(filters.regex("^whisper_"))
-async def showWhisper(_, callback_query):
+async def showWhisper(client, callback_query):
     whisperId = callback_query.data.split("_")[-1]
     whisper = await Whispers.get_whisper(whisperId)
 
@@ -137,7 +137,7 @@ async def showWhisper(_, callback_query):
         )
     elif userType == "id" and callback_query.from_user.id == int(whisper["withuser"]):
         # Recipient by user ID
-        user = await app.get_users(int(whisper["withuser"]))
+        user = await client.get_users(int(whisper["withuser"]))
         username = user.username or user.first_name
         await callback_query.answer(whisper["message"], show_alert=True)
         await Whispers.del_whisper(whisperId)

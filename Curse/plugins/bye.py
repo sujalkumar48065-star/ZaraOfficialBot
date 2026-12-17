@@ -20,8 +20,11 @@ async def _left_mem(client, message):
 
     text = f"Good bye {user_link}"
 
-    await client.send_video(
-        chat_id=message.chat.id,
-        video=video_url,
-        caption=text
-    )
+    try:
+        await client.send_video(
+            chat_id=message.chat.id,
+            video=video_url,
+            caption=text
+        )
+    except Exception:  # noqa: BLE001 - chat may forbid videos / slowmode
+        await client.send_message(chat_id=message.chat.id, text=text)

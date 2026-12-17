@@ -47,7 +47,7 @@ async def _safe_send(client: Client, chat_id: int, text: str,
     filters.command("pcast") &
     filters.user(OWNER_ID),
     group=12345)
-async def broadcast_post(_, message: Message):
+async def broadcast_post(client, message: Message):
     if not message.reply_to_message:
         return await message.reply_text("Reply to a post to broadcast.")
 
@@ -70,7 +70,7 @@ async def broadcast_post(_, message: Message):
     if target_groups:
         chat_ids = Chats.list_chats_by_id()  # list[int]
         for chat_id in chat_ids:
-            ok = await _safe_forward(pbot, chat_id, src_chat_id, src_msg_id)
+            ok = await _safe_forward(client, chat_id, src_chat_id, src_msg_id)
             if not ok:
                 failed_chats += 1
 
@@ -79,7 +79,7 @@ async def broadcast_post(_, message: Message):
         user_ids = [user["_id"] for user in Users.list_users()]
         text = " New broadcast message:"
         for uid in user_ids:
-            ok = await _safe_send(pbot, uid, text, reply_id=src_msg_id)
+            ok = await _safe_send(client, uid, text, reply_id=src_msg_id)
             if not ok:
                 failed_users += 1
 

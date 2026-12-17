@@ -11,7 +11,7 @@ MAX_PASTE_BYTES = 1024 * 1024
 
 
 @app.on_message(~filters.bot & filters.command("paste", PREFIX_HANDLER))
-async def paste_code(_, message):
+async def paste_code(client, message):
     msg = await message.reply("Pasting...")
     reply = message.reply_to_message
     text = None
@@ -33,7 +33,7 @@ async def paste_code(_, message):
                 return await msg.edit_text("That file doesn't look like a text file.")
             if (reply.document.file_size or 0) > MAX_PASTE_BYTES:
                 return await msg.edit_text("That file is larger than 1 MB.")
-            path = await app.download_media(reply)
+            path = await client.download_media(reply)
             if not path:
                 return await msg.edit_text("I couldn't download that file.")
             try:

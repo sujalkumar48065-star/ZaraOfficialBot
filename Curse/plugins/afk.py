@@ -370,7 +370,7 @@ async def afk_watcher_func(self: Client, ctx: Message, strings):
                 found = re.findall("@([_0-9a-zA-Z]+)", ctx.text)
                 try:
                     get_user = found[j]
-                    user = await app.get_users(get_user)
+                    user = await self.get_users(get_user)
                     if user.id == replied_user_id:
                         j += 1
                         continue
