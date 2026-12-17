@@ -28,7 +28,7 @@ SLEEP_BETWEEN_BATCH = 2        # seconds
     group=-98765,
 )
 @user_admin
-async def tag_all_users(_, message: Message):
+async def tag_all_users(client, message: Message):
     """Mention every member of the group in chunks, respecting flood‑waits & cancellation."""
 
     if message.chat.id in ACTIVE_TAGS:
@@ -46,7 +46,7 @@ async def tag_all_users(_, message: Message):
 
     try:
         batch, count = [], 0
-        async for member in app.get_chat_members(message.chat.id):
+        async for member in client.get_chat_members(message.chat.id):
             if message.chat.id not in ACTIVE_TAGS:
                 break  # cancelled
 
@@ -57,14 +57,14 @@ async def tag_all_users(_, message: Message):
 
             batch.append(f"\n› [{user.first_name}](tg://user?id={user.id})")
             if len(batch) == MAX_MENTION_BATCH:
-                await _safe_send(message.chat.id, f"{header_text}{''.join(batch)}")
+                await _safe_send(client, message.chat.id, f"{header_text}{''.join(batch)}")
                 batch.clear()
                 count += MAX_MENTION_BATCH
                 await asyncio.sleep(SLEEP_BETWEEN_BATCH)
 
         # send remaining names
         if batch and message.chat.id in ACTIVE_TAGS:
-            await _safe_send(message.chat.id, f"{header_text}{''.join(batch)}")
+            await _safe_send(client, message.chat.id, f"{header_text}{''.join(batch)}")
 
     finally:
         # Always clear flag even on error
@@ -72,11 +72,11 @@ async def tag_all_users(_, message: Message):
             ACTIVE_TAGS.remove(message.chat.id)
 
 
-async def _safe_send(chat_id: int, text: str):
+async def _safe_send(client, chat_id: int, text: str):
     """Send message and handle FloodWait gracefully."""
     while True:
         try:
-            await app.send_message(chat_id, text, parse_mode=enums.ParseMode.MARKDOWN)
+            await client.send_message(chat_id, text, parse_mode=enums.ParseMode.MARKDOWN)
             return
         except FloodWait as fw:
             await asyncio.sleep(fw.value + 1)
